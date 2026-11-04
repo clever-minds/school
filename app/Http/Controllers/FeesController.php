@@ -872,7 +872,11 @@ class FeesController extends Controller
             $tempRow['paid_amount'] = $paid_amount;
             $tempRow['fees_status'] = $fees_status;
 
-            $tempRow['operate'] = '<a href="' . route('fees.paid.student', $row->id) . '" class="btn btn-xs btn-gradient-primary btn-rounded btn-icon" title="View Fees"><i class="fa fa-money"></i></a>';
+            $remaining_compulsory = max(0, $total_compulsory_fees - $paid_amount);
+            $tempRow['operate'] = '<a href="' . route('fees.paid.student', $row->id) . '" class="btn btn-xs btn-gradient-primary btn-rounded btn-icon mr-1" title="View Fees"><i class="fa fa-money"></i></a>';
+            if ($remaining_compulsory > 0) {
+                $tempRow['operate'] .= '<button type="button" class="btn btn-xs btn-gradient-success btn-rounded btn-icon generate-payment-link-btn" title="Generate Payment Link" data-student-id="' . $row->id . '" data-student-name="' . htmlspecialchars($row->full_name, ENT_QUOTES) . '" data-remaining="' . $remaining_compulsory . '"><i class="fa fa-link"></i></button>';
+            }
             
             $rows[] = $tempRow;
         }

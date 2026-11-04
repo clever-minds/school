@@ -16,6 +16,11 @@
             <div class="col-md-12 grid-margin stretch-card search-container">
                 <div class="card">
                     <div class="card-header d-flex justify-content-end align-items-center">
+                        @if(!$isFullyPaid)
+                            <button type="button" class="btn btn-gradient-info mr-2 generate-payment-link-btn" title="{{ __('Payment Link') }}" data-student-id="{{ $student->id }}" data-student-name="{{ $student->full_name }}" data-fee-id="{{ $fees->id }}" data-remaining="{{ $fees->remaining_amount }}">
+                                <i class="fa fa-link"></i> {{ __('Send Payment Link') }}
+                            </button>
+                        @endif
                         <a href="{{ route('fees.paid.index') }}" class="btn btn-theme float-right">Back</a>
                     </div>
                     <div class="card-body d-flex justify-content-center">
@@ -301,7 +306,7 @@
             </div>
         </div>
     </div>
-
+    @include('fees.payment_link_modal')
 @endsection
 @section('js')
     <script>

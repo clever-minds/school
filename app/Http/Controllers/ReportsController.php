@@ -28,6 +28,12 @@ use Illuminate\Support\Facades\Auth;
 use App\Repositories\Holiday\HolidayInterface;
 use App\Services\BootstrapTableService;
 use Illuminate\Support\Facades\Storage;
+use App\Models\Notification;
+use App\Models\NotificationUser;
+use App\Models\NotificationClass;
+use App\Models\Message;
+use App\Models\Announcement;
+use App\Models\DiaryStudent;
 use Illuminate\Http\Request;
 use Carbon\Carbon;
 use \App\Repositories\ExamResult\ExamResultInterface;
@@ -235,7 +241,7 @@ class ReportsController extends Controller
 
     public function student_view_reports($id)
     {
-        // Get the student with basic info
+        // Get the student with basic info (try user_id first, fallback to id)
         $student = $this->student->builder()->where('user_id', $id)
             ->with([
                 'user',
@@ -247,14 +253,389 @@ class ReportsController extends Controller
             ])
             ->first();
 
+        if (!$student) {
+            $student = $this->student->builder()->where('id', $id)
+                ->with([
+                    'user',
+                    'guardian',
+                    'class_section.class.stream',
+                    'class_section.section',
+                    'class_section.medium',
+                    'session_year:id,name'
+                ])
+                ->first();
+        }
+
+        if (!$student) {
+            abort(404, 'Student not found');
+        }
+
+        $studentUserId = $student->user_id;
+
         // Get all fees for this student
-        $studentFees = $this->getStudentFees($id);
+        $studentFees = $this->getStudentFees($studentUserId);
 
         // Get all session years for exam tab
         $sessionYears = $this->sessionYear->all();
         $sessionYear = $this->cache->getDefaultSessionYear();
 
-        return view('reports.student.student-view-reports', compact('student', 'studentFees', 'sessionYears', 'sessionYear'));
+        // Month-wise attendance and absent alert summary
+        $monthlyAttendanceData = $this->getStudentMonthlyAttendanceSummary($student, $sessionYear);
+        $monthlyAttendance = $monthlyAttendanceData['monthly'];
+        $attendanceYearSummary = $monthlyAttendanceData['summary'];
+
+        // All communications sent from school side to this student/parent
+        $schoolCommunications = $this->getStudentSchoolCommunications($student, $sessionYear);
+
+        return view('reports.student.student-view-reports', compact(
+            'student',
+            'studentFees',
+            'sessionYears',
+            'sessionYear',
+            'monthlyAttendance',
+            'attendanceYearSummary',
+            'schoolCommunications'
+        ));
+    }
+
+    /**
+     * Get month-wise attendance and absent notification summary for a student
+     */
+    private function getStudentMonthlyAttendanceSummary($student, $sessionYear)
+    {
+        if (!$sessionYear) {
+            $sessionYear = $this->cache->getDefaultSessionYear();
+        }
+
+        $startDate = Carbon::parse($sessionYear->start_date)->startOfMonth();
+        $endDate = Carbon::parse($sessionYear->end_date)->endOfMonth();
+
+        // Attendance records for this student in this session year
+        $attendanceRecords = $this->attendance->builder()
+            ->where('student_id', $student->user_id)
+            ->where('session_year_id', $sessionYear->id)
+            ->get();
+
+        // Absent notifications sent for this student / guardian
+        $guardianId = $student->guardian_id;
+        $studentUserId = $student->user_id;
+        $studentId = $student->id;
+
+        $absentNotifications = collect();
+        try {
+            $absentNotifications = NotificationUser::with('notification')
+                ->where(function ($q) use ($guardianId, $studentUserId, $studentId) {
+                    $q->where('student_id', $studentId)
+                      ->orWhereIn('user_id', array_filter([$guardianId, $studentUserId]));
+                })
+                ->whereHas('notification', function ($q) use ($sessionYear) {
+                    $q->where(function ($sub) {
+                        $sub->where('title', 'like', '%absent%')
+                            ->orWhere('message', 'like', '%absent%')
+                            ->orWhere('message', 'like', '%Your child is absent%');
+                    });
+                    if ($sessionYear) {
+                        $q->where('session_year_id', $sessionYear->id);
+                    }
+                })
+                ->get();
+        } catch (\Throwable $e) {}
+
+        $monthly = [];
+        $totalPresent = 0;
+        $totalAbsent = 0;
+        $totalHoliday = 0;
+        $totalWorkingDays = 0;
+        $totalAlerts = 0;
+
+        $current = $startDate->copy();
+        while ($current->lte($endDate)) {
+            $monthKey = $current->format('Y-m');
+            $monthName = $current->format('F Y');
+            $monthNum = (int)$current->format('m');
+            $yearNum = (int)$current->format('Y');
+
+            $monthRecords = $attendanceRecords->filter(function ($att) use ($monthKey) {
+                $rawDate = $att->getRawOriginal('date');
+                return $rawDate && substr($rawDate, 0, 7) === $monthKey;
+            });
+
+            $present = $monthRecords->where('type', 1)->count();
+            $absent = $monthRecords->where('type', 0)->count();
+            $holiday = $monthRecords->where('type', 3)->count();
+            $workingDays = $present + $absent;
+
+            $alerts = $absentNotifications->filter(function ($notif) use ($monthKey) {
+                $sentDate = $notif->sent_at 
+                    ? Carbon::parse($notif->sent_at)->format('Y-m') 
+                    : ($notif->created_at ? Carbon::parse($notif->created_at)->format('Y-m') : null);
+                return $sentDate === $monthKey;
+            })->count();
+
+            $percentage = $workingDays > 0 ? round(($present / $workingDays) * 100, 1) : 0;
+
+            $monthly[] = [
+                'month_key'    => $monthKey,
+                'month_name'   => $monthName,
+                'month_number' => $monthNum,
+                'year'         => $yearNum,
+                'working_days' => $workingDays,
+                'present'      => $present,
+                'absent'       => $absent,
+                'holiday'      => $holiday,
+                'alerts_sent'  => $alerts,
+                'percentage'   => $percentage,
+            ];
+
+            $totalPresent += $present;
+            $totalAbsent += $absent;
+            $totalHoliday += $holiday;
+            $totalWorkingDays += $workingDays;
+            $totalAlerts += $alerts;
+
+            $current->addMonth();
+        }
+
+        $overallPercentage = $totalWorkingDays > 0 ? round(($totalPresent / $totalWorkingDays) * 100, 1) : 0;
+
+        $summary = [
+            'total_working_days' => $totalWorkingDays,
+            'total_present'      => $totalPresent,
+            'total_absent'       => $totalAbsent,
+            'total_holiday'      => $totalHoliday,
+            'total_alerts'       => $totalAlerts,
+            'overall_percentage' => $overallPercentage
+        ];
+
+        return [
+            'monthly' => $monthly,
+            'summary' => $summary
+        ];
+    }
+
+    /**
+     * Get all communications sent from school side to a student or their parent
+     */
+    private function getStudentSchoolCommunications($student, $sessionYear)
+    {
+        $items = collect();
+        $processedNotifIds = [];
+        $guardianId = $student->guardian_id;
+        $studentUserId = $student->user_id;
+        $studentId = $student->id;
+
+        // 1. Direct Notifications & Absent Alerts sent via NotificationUser
+        try {
+            $directNotifications = NotificationUser::with(['notification.sender'])
+                ->where(function ($q) use ($guardianId, $studentUserId, $studentId) {
+                    $q->where('student_id', $studentId)
+                      ->orWhereIn('user_id', array_filter([$guardianId, $studentUserId]));
+                })
+                ->whereHas('notification')
+                ->orderBy('id', 'desc')
+                ->get();
+
+            foreach ($directNotifications as $item) {
+                if (!$item->notification) {
+                    continue;
+                }
+                $notif = $item->notification;
+                $processedNotifIds[] = $notif->id;
+
+                $isAbsentAlert = (
+                    stripos($notif->title, 'absent') !== false ||
+                    stripos($notif->message, 'absent') !== false ||
+                    stripos($notif->message, 'Your child is absent') !== false
+                );
+
+                $sentToLabel = ($item->user_id == $guardianId)
+                    ? 'Guardian: ' . ($student->guardian->first_name ?? 'Parent') . ' ' . ($student->guardian->last_name ?? '')
+                    : 'Student: ' . ($student->user->first_name ?? 'Student') . ' ' . ($student->user->last_name ?? '');
+
+                $senderName = $notif->sender ? ($notif->sender->first_name . ' ' . $notif->sender->last_name) : 'School Admin';
+
+                $items->push([
+                    'id'           => 'notif_' . $item->id,
+                    'channel'      => 'Notification',
+                    'category'     => $isAbsentAlert ? 'Absent Alert' : 'Push Notification',
+                    'badge_class'  => $isAbsentAlert ? 'danger' : 'primary',
+                    'icon'         => $isAbsentAlert ? 'fa-user-times' : 'fa-bell',
+                    'title'        => $notif->title,
+                    'message'      => $notif->message,
+                    'image'        => $notif->image ?? null,
+                    'sent_to'      => $sentToLabel,
+                    'sent_by'      => $senderName,
+                    'sent_at'      => $item->sent_at ?? $item->created_at ?? $notif->created_at,
+                    'status'       => $item->is_read ? 'Read' : 'Delivered',
+                    'status_badge' => $item->is_read ? 'success' : 'info',
+                    'read_at'      => $item->read_at,
+                    'type'         => $isAbsentAlert ? 'absent' : 'notification',
+                ]);
+            }
+        } catch (\Throwable $e) {}
+
+        // 2. Class Notifications (broadcast to the student's class section)
+        try {
+            if ($student->class_section_id) {
+                $classNotifications = Notification::with('sender')
+                    ->whereHas('notificationClasses', function ($q) use ($student) {
+                        $q->where('class_section_id', $student->class_section_id);
+                    })
+                    ->whereNotIn('id', $processedNotifIds)
+                    ->when($sessionYear, function ($q) use ($sessionYear) {
+                        $q->where('session_year_id', $sessionYear->id);
+                    })
+                    ->orderBy('id', 'desc')
+                    ->get();
+
+                foreach ($classNotifications as $notif) {
+                    $processedNotifIds[] = $notif->id;
+                    $senderName = $notif->sender ? ($notif->sender->first_name . ' ' . $notif->sender->last_name) : 'School Admin';
+
+                    $items->push([
+                        'id'           => 'class_notif_' . $notif->id,
+                        'channel'      => 'Class Notification',
+                        'category'     => 'Class Notice',
+                        'badge_class'  => 'info',
+                        'icon'         => 'fa-bullhorn',
+                        'title'        => $notif->title,
+                        'message'      => $notif->message,
+                        'image'        => $notif->image ?? null,
+                        'sent_to'      => 'Whole Class (' . ($student->class_section->full_name ?? 'Class') . ')',
+                        'sent_by'      => $senderName,
+                        'sent_at'      => $notif->created_at,
+                        'status'       => 'Broadcast',
+                        'status_badge' => 'secondary',
+                        'read_at'      => null,
+                        'type'         => 'notification',
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // 3. Announcements / Circulars for the student's class section
+        try {
+            if ($student->class_section_id) {
+                $announcements = Announcement::with(['file', 'announcement_class'])
+                    ->whereHas('announcement_class', function ($q) use ($student) {
+                        $q->where('class_section_id', $student->class_section_id);
+                    })
+                    ->when($sessionYear, function ($q) use ($sessionYear) {
+                        $q->where('session_year_id', $sessionYear->id);
+                    })
+                    ->orderBy('id', 'desc')
+                    ->get();
+
+                foreach ($announcements as $announcement) {
+                    $fileUrl = ($announcement->file && $announcement->file->first()) ? $announcement->file->first()->file_url : null;
+                    $items->push([
+                        'id'           => 'announcement_' . $announcement->id,
+                        'channel'      => 'Announcement',
+                        'category'     => 'Notice Board / Circular',
+                        'badge_class'  => 'dark',
+                        'icon'         => 'fa-newspaper-o',
+                        'title'        => $announcement->title,
+                        'message'      => $announcement->description,
+                        'image'        => $fileUrl,
+                        'sent_to'      => 'Class (' . ($student->class_section->full_name ?? 'Class') . ')',
+                        'sent_by'      => 'School Administration',
+                        'sent_at'      => $announcement->getRawOriginal('created_at') ?? $announcement->created_at,
+                        'status'       => 'Published',
+                        'status_badge' => 'primary',
+                        'read_at'      => null,
+                        'type'         => 'announcement',
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        // 4. Chat Messages sent from School / Teachers to Student or Parent
+        try {
+            $messages = Message::with(['sender', 'attachment'])
+                ->where(function ($q) use ($studentUserId, $guardianId) {
+                    $q->where('student_user_id', $studentUserId)
+                      ->orWhereHas('chat', function ($cq) use ($studentUserId, $guardianId) {
+                          $cq->where('receiver_id', $studentUserId)
+                             ->orWhere('receiver_id', $guardianId);
+                      });
+                })
+                ->whereNotIn('sender_id', array_filter([$studentUserId, $guardianId]))
+                ->orderBy('id', 'desc')
+                ->get();
+
+            foreach ($messages as $msg) {
+                $senderName = $msg->sender ? ($msg->sender->first_name . ' ' . $msg->sender->last_name) : 'Teacher / Staff';
+                $file = ($msg->attachment && $msg->attachment->first()) ? $msg->attachment->first()->file : null;
+
+                $items->push([
+                    'id'           => 'msg_' . $msg->id,
+                    'channel'      => 'Chat Message',
+                    'category'     => 'Direct Chat',
+                    'badge_class'  => 'success',
+                    'icon'         => 'fa-comments-o',
+                    'title'        => 'Message from ' . $senderName,
+                    'message'      => $msg->message,
+                    'image'        => $file,
+                    'sent_to'      => 'Student / Guardian',
+                    'sent_by'      => $senderName,
+                    'sent_at'      => $msg->getRawOriginal('created_at') ?? $msg->created_at,
+                    'status'       => $msg->read_at ? 'Read' : 'Delivered',
+                    'status_badge' => $msg->read_at ? 'success' : 'info',
+                    'read_at'      => $msg->read_at,
+                    'type'         => 'message',
+                ]);
+            }
+        } catch (\Throwable $e) {}
+
+        // 5. Student Diary / Daily Remarks
+        try {
+            if (class_exists(DiaryStudent::class)) {
+                $diaryEntries = DiaryStudent::with(['diary.subject', 'diary.diary_category', 'diary.user'])
+                    ->where(function ($q) use ($student) {
+                        $q->where('student_id', $student->user_id)
+                          ->orWhere('class_section_id', $student->class_section_id);
+                    })
+                    ->whereHas('diary')
+                    ->orderBy('id', 'desc')
+                    ->get();
+
+                foreach ($diaryEntries as $entry) {
+                    if (!$entry->diary) {
+                        continue;
+                    }
+                    $d = $entry->diary;
+                    $teacherName = $d->user ? ($d->user->first_name . ' ' . $d->user->last_name) : 'Teacher';
+                    $categoryName = $d->diary_category->name ?? 'Remark';
+                    $subjectName = $d->subject->name ?? 'General';
+
+                    $items->push([
+                        'id'           => 'diary_' . $entry->id,
+                        'channel'      => 'Diary',
+                        'category'     => 'Diary (' . $categoryName . ')',
+                        'badge_class'  => 'warning text-dark',
+                        'icon'         => 'fa-pencil-square-o',
+                        'title'        => $subjectName . ' - ' . $categoryName,
+                        'message'      => $d->description ?? $d->title ?? '',
+                        'image'        => null,
+                        'sent_to'      => 'Student: ' . ($student->user->first_name ?? ''),
+                        'sent_by'      => $teacherName,
+                        'sent_at'      => $d->date ?? ($entry->getRawOriginal('created_at') ?? $entry->created_at),
+                        'status'       => 'Recorded',
+                        'status_badge' => 'secondary',
+                        'read_at'      => null,
+                        'type'         => 'diary',
+                    ]);
+                }
+            }
+        } catch (\Throwable $e) {}
+
+        return $items->sortByDesc(function ($com) {
+            try {
+                return Carbon::parse($com['sent_at'])->timestamp;
+            } catch (\Throwable $e) {
+                return 0;
+            }
+        })->values();
     }
 
     public function getStudentFees($student_id)

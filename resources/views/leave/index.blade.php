@@ -28,6 +28,37 @@
                                 {!! Form::hidden('holiday_days', $leaveMaster->holiday ?? '', ['class' => 'form-control holiday_days']) !!}
                                 {!! Form::hidden('public_holiday', $holiday ?? '', ['class' => 'form-control public_holiday']) !!}
 
+                                <div class="col-sm-12 col-md-12 mb-3">
+                                    <label class="font-weight-bold">{{ __('Leave Type') }} <span class="text-danger">*</span></label>
+                                    <div class="d-flex align-items-center mt-1">
+                                        <div class="form-check mr-4">
+                                            <label class="form-check-label font-weight-bold" style="cursor: pointer;">
+                                                <input type="radio" class="form-check-input leave_type_radio" name="leave_type" id="leave_type_normal" value="normal" checked>
+                                                <i class="fa fa-calendar-check-o text-primary mr-1"></i> {{ __('Normal Leave') }}
+                                            </label>
+                                        </div>
+                                        <div class="form-check">
+                                            <label class="form-check-label font-weight-bold text-danger" style="cursor: pointer;">
+                                                <input type="radio" class="form-check-input leave_type_radio" name="leave_type" id="leave_type_emergency" value="emergency">
+                                                <i class="fa fa-ambulance text-danger mr-1"></i> {{ __('Emergency Leave') }}
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div id="emergency_leave_alert" class="alert alert-warning py-2 px-3 mt-2 mb-0" style="display: none; border-left: 4px solid #ff9800;">
+                                        <div class="d-flex align-items-center">
+                                            <i class="fa fa-exclamation-triangle fa-2x text-warning mr-3"></i>
+                                            <div>
+                                                <strong class="text-dark">{{ __('Emergency Leave Policy') }}:</strong>
+                                                <ul class="mb-0 pl-3 mt-1 text-dark" style="font-size: 12px;">
+                                                    <li>{{ __('Emergency leave can be applied anytime without prior notice (same day / past date allowed).') }}</li>
+                                                    <li><strong>{{ __('Paid Leave Not Applicable') }}:</strong> {{ __('Emergency leave is strictly UNPAID and will not use your paid leave quota.') }}</li>
+                                                    <li><strong>{{ __('3 Days Salary Deduction on Rejection') }}:</strong> {{ __('If the emergency reason is rejected/not proved upon admin review, 3 days salary will be deducted as penalty.') }}</li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
                                 <div class="form-group col-sm-12 col-md-6">
                                     <label>{{ __('reason') }} <span class="text-danger">*</span></label>
                                     <textarea name="reason" required id="" class="form-control" placeholder="{{ __('reason') }}"></textarea>
@@ -124,7 +155,7 @@
                                 <th scope="col" data-field="days">{{ __('total') }}</th>
                                 <th scope="col" data-events="tableDescriptionEvents" data-formatter="descriptionFormatter" data-field="reason">{{ __('reason') }}</th>
                                 <th scope="col" data-formatter="fileFormatter" data-field="files">{{ __('attachments') }}</th>
-                                <th scope="col" data-formatter="leaveStatusFormatter" data-field="status">{{ __('status') }}</th>
+                                <th scope="col" data-formatter="emergencyLeaveStatusFormatter" data-field="status">{{ __('status') }}</th>
                                 <th scope="col" data-field="created_at" >{{ __('created_at') }}</th>
                                 <th data-events="leaveEvents" scope="col" data-field="operate" data-escape="false">
                                     {{ __('action') }}</th>
@@ -205,14 +236,48 @@
         function formSuccessFunction() {
             setTimeout(() => {
                 $('.leave_dates').slideUp(500);
+                $('#leave_type_normal').prop('checked', true).trigger('change');
             }, 1000);
         }
 
+        function emergencyLeaveStatusFormatter(value, row) {
+            let html = '';
+            let isEmergency = row.is_emergency || (row.reason && row.reason.indexOf('[Emergency Leave]') !== -1);
+            if (isEmergency) {
+                html += "<span class='badge badge-warning text-dark mr-1 mb-1'><i class='fa fa-ambulance'></i> Emergency</span><br>";
+            }
+            if (value == 0) {
+                html += "<span class='badge badge-warning'>" + (window.trans && window.trans["pending"] ? window.trans["pending"] : "Pending") + "</span>";
+            } else if (value == 1) {
+                html += "<span class='badge badge-success'>" + (window.trans && window.trans["approved"] ? window.trans["approved"] : "Approved") + "</span>";
+                if (isEmergency) {
+                    html += "<br><span class='badge badge-info mt-1'><i class='fa fa-check-circle'></i> Reason Proved (Unpaid)</span>";
+                }
+            } else {
+                html += "<span class='badge badge-danger'>" + (window.trans && window.trans["rejected"] ? window.trans["rejected"] : "Rejected") + "</span>";
+                if (isEmergency) {
+                    html += "<br><span class='badge badge-danger mt-1'><i class='fa fa-times-circle'></i> Reason Not Proved (-3d)</span>";
+                }
+            }
+            return html;
+        }
+
         $(document).ready(function () {
+            $('.leave_type_radio').on('change', function () {
+                if ($('#leave_type_emergency').is(':checked')) {
+                    $('#emergency_leave_alert').slideDown();
+                    $('.leave-date').datepicker('setStartDate', null);
+                } else {
+                    $('#emergency_leave_alert').slideUp();
+                    let today = new Date();
+                    $('.leave-date').datepicker('setStartDate', today);
+                }
+            });
+
             $('body').on('focus', ".leave-date", function () {
                 let today = new Date();
-                let minDate = new Date();
-                minDate.setDate(today.getDate());
+                let isEmergency = $('#leave_type_emergency').is(':checked');
+                let minDate = isEmergency ? null : today;
                 var maxDate = moment("{{ $current_session_year->end_date }}", 'YYYY-MM-DD').format('DD-MM-YYYY');
                 $(this).datepicker({
                     enableOnReadonly: false,
@@ -224,6 +289,5 @@
                 });
             });
         });
-
     </script>
 @endsection

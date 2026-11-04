@@ -97,9 +97,18 @@ class LeaveController extends Controller
         try {
             DB::beginTransaction();
             
+            $isEmergency = ($request->leave_type === 'emergency') 
+                           || $request->boolean('is_emergency') 
+                           || $request->input('is_emergency') == '1';
+
+            $reason = $request->reason;
+            if ($isEmergency && stripos($reason, '[Emergency Leave]') === false) {
+                $reason = '[Emergency Leave] ' . $reason;
+            }
+
             $data = [
                 'user_id' => Auth::user()->id,
-                'reason' => $request->reason,
+                'reason' => $reason,
                 'from_date' => date('Y-m-d', strtotime($request->from_date)),
                 'to_date' => date('Y-m-d', strtotime($request->to_date)),
                 'leave_master_id' => $request->leave_master_id
@@ -107,10 +116,16 @@ class LeaveController extends Controller
             $leave = $this->leave->create($data);
             $data = array();
             foreach ($request->type as $key => $type) {
+                $chosenType = $type[0];
+                if ($isEmergency) {
+                    $detailType = (stripos($chosenType, 'Half') !== false) ? 'Emergency (Half)' : 'Emergency';
+                } else {
+                    $detailType = $chosenType;
+                }
                 $data[] = [
                     'leave_id' => $leave->id,
                     'date' => date('Y-m-d', strtotime($key)),
-                    'type' => $type[0]
+                    'type' => $detailType
                 ];
             }
 
@@ -206,11 +221,11 @@ class LeaveController extends Controller
         }
 
         $sql = $sql->withCount(['leave_detail as full_leave' => function ($q) {
-            $q->where('type', 'Full');
+            $q->where('type', 'Full')->orWhere('type', 'Emergency');
         }]);
 
         $sql = $sql->withCount(['leave_detail as half_leave' => function ($q) {
-            $q->whereNot('type', 'Full');
+            $q->where('type', 'like', '%Half%');
         }]);
 
         if ($filter_upcoming) {
@@ -254,9 +269,15 @@ class LeaveController extends Controller
                 $operate .= BootstrapTableService::deleteButton(route('leave.destroy', $row->id));
             }
 
+            $isEmergency = stripos($row->reason, '[Emergency Leave]') !== false 
+                           || ($row->leave_detail && $row->leave_detail->contains(function($d) {
+                               return stripos($d->type, 'Emergency') !== false;
+                           }));
+
             $tempRow = $row->toArray();
             $tempRow['no'] = $no++;
             $tempRow['days'] = $row->full_leave + ($row->half_leave / 2);
+            $tempRow['is_emergency'] = $isEmergency ? 1 : 0;
             $tempRow['operate'] = $operate;
             $rows[] = $tempRow;
         }
@@ -409,11 +430,11 @@ class LeaveController extends Controller
         }
 
         $sql = $sql->withCount(['leave_detail as full_leave' => function ($q) {
-            $q->where('type', 'Full');
+            $q->where('type', 'Full')->orWhere('type', 'Emergency');
         }]);
 
         $sql = $sql->withCount(['leave_detail as half_leave' => function ($q) {
-            $q->whereNot('type', 'Full');
+            $q->where('type', 'like', '%Half%');
         }]);
         $total = $sql->count();
 
@@ -429,9 +450,15 @@ class LeaveController extends Controller
             $operate .= BootstrapTableService::editButton(route('leave.status.update', $row->id));
             $operate .= BootstrapTableService::deleteButton(route('leave.destroy', $row->id));
 
+            $isEmergency = stripos($row->reason, '[Emergency Leave]') !== false 
+                           || ($row->leave_detail && $row->leave_detail->contains(function($d) {
+                               return stripos($d->type, 'Emergency') !== false;
+                           }));
+
             $tempRow = $row->toArray();
             $tempRow['no'] = $no++;
             $tempRow['days'] = $row->full_leave + ($row->half_leave / 2);
+            $tempRow['is_emergency'] = $isEmergency ? 1 : 0;
             $tempRow['operate'] = $operate;
             $rows[] = $tempRow;
         }
@@ -452,14 +479,24 @@ class LeaveController extends Controller
             
             DB::commit();
 
+            $isEmergency = stripos($leave->reason, '[Emergency Leave]') !== false;
+
             if ($request->status == 1) {
                 $title = 'Approved';
-                $body = 'Your Leave Request Has Been Approved!';
+                if ($isEmergency) {
+                    $body = 'Your Emergency Leave Request has been Approved (Reason verified - unpaid leave).';
+                } else {
+                    $body = 'Your Leave Request Has Been Approved!';
+                }
                 send_notification($user, $title, $body, $type);
             }
             if ($request->status == 2) {
-                $title = 'Rejcted';
-                $body = 'Your Leave Request Has Been Rejcted!';
+                $title = 'Rejected';
+                if ($isEmergency) {
+                    $body = 'Your Emergency Leave Request was Rejected (Emergency reason not proved - 3 days salary deduction penalty applied).';
+                } else {
+                    $body = 'Your Leave Request Has Been Rejected!';
+                }
                 send_notification($user, $title, $body, $type);
             }
 

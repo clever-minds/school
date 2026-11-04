@@ -243,10 +243,20 @@ class PayrollController extends Controller {
             ->groupBy('user_id');
 
         $allLeaves = \App\Models\LeaveDetail::whereHas('leave', function($q) use ($userIds) {
-                $q->whereIn('user_id', $userIds)->where('status', 1);
+                $q->whereIn('user_id', $userIds)
+                  ->where(function($sub) {
+                      $sub->where('status', 1)
+                          ->orWhere(function($sub2) {
+                              $sub2->where('status', 2)
+                                   ->where(function($sub3) {
+                                       $sub3->where('type', 'like', '%Emergency%')
+                                            ->orWhere('reason', 'like', '%[Emergency Leave]%');
+                                   });
+                          });
+                  });
             })
             ->whereBetween('date', [$startDate, $endDate])
-            ->with('leave:id,user_id')
+            ->with(['leave:id,user_id,status,reason'])
             ->get()
             ->groupBy('leave.user_id');
 
@@ -536,11 +546,41 @@ class PayrollController extends Controller {
             // 3. Working Days = Days in Month
             $working_days = $daysInMonth;
 
+            // Calculate Emergency Leaves for this staff in this month
+            $emergencyProvedDays = 0;
+            $emergencyRejectedPenaltyDays = 0;
+            $processedEmergencyLeaveIds = [];
+
+            foreach ($userLeaves as $dateStr => $leaveDetail) {
+                $lv = $leaveDetail->leave;
+                $isEmergency = ($lv && stripos($lv->reason, '[Emergency Leave]') !== false) 
+                               || stripos($leaveDetail->type ?? '', 'Emergency') !== false;
+
+                if ($isEmergency) {
+                    $dayWeight = (stripos($leaveDetail->type ?? '', 'Half') !== false) ? 0.5 : 1.0;
+
+                    if ($lv && $lv->status == 2) {
+                        // Rejected Emergency Leave (Reason NOT proved): 3 days salary deduction penalty
+                        if (!in_array($lv->id, $processedEmergencyLeaveIds)) {
+                            $processedEmergencyLeaveIds[] = $lv->id;
+                            $emergencyRejectedPenaltyDays += 3.0;
+                        }
+                    } elseif ($lv && $lv->status == 1) {
+                        // Approved Emergency Leave (Reason proved): strictly UNPAID (paid leave quota cannot be used)
+                        $emergencyProvedDays += $dayWeight;
+                    }
+                }
+            }
+
             // 4. Absent Days (each half day = 0.5)
             $absent_days = round((float)$total_leave, 1);
 
-            // 5. Unpaid Leaves = max(0, Absent - Paid)
-            $unpaid_leave = max(0, round($absent_days - $paid_leaves, 1));
+            // Regular absent days that can be covered by paid_leaves
+            $regular_absent_days = max(0, $absent_days - $emergencyProvedDays);
+
+            // 5. Unpaid Leaves = Regular Unpaid + Emergency Proved (unpaid) + Emergency Rejected Penalty Days
+            $regular_unpaid = max(0, round($regular_absent_days - $paid_leaves, 1));
+            $unpaid_leave = round($regular_unpaid + $emergencyProvedDays + $emergencyRejectedPenaltyDays, 1);
 
             // 6. Attended Days = Working Days - Unpaid Leaves
             $attended_days = round(max(0, $working_days - $unpaid_leave), 1);
@@ -586,7 +626,9 @@ class PayrollController extends Controller {
             $tempRow['absent_days'] = (float)$absent_days;
             $tempRow['total_leaves'] = (float)$absent_days;
             $tempRow['paid_leaves'] = (float)$paid_leaves;
-            $tempRow['pen'] = $total_late > 0 ? $total_late : '-';
+            $tempRow['pen'] = $emergencyRejectedPenaltyDays > 0 
+                ? ($emergencyRejectedPenaltyDays . 'd (Emerg)') 
+                : ($total_late > 0 ? $total_late : '-');
             $tempRow['attended_days'] = (float)$attended_days;
             $tempRow['salary_deduction'] = number_format($salary_deduction, 2);
             $tempRow['other_deductions'] = number_format($other_deductions, 2);
@@ -696,9 +738,20 @@ class PayrollController extends Controller {
                 ->get();
 
             $userLeaves = \App\Models\LeaveDetail::whereHas('leave', function($q) use ($salary) {
-                    $q->where('user_id', $salary->staff->user_id)->where('status', 1);
+                    $q->where('user_id', $salary->staff->user_id)
+                      ->where(function($sub) {
+                          $sub->where('status', 1)
+                              ->orWhere(function($sub2) {
+                                  $sub2->where('status', 2)
+                                       ->where(function($sub3) {
+                                           $sub3->where('type', 'like', '%Emergency%')
+                                                ->orWhere('reason', 'like', '%[Emergency Leave]%');
+                                       });
+                              });
+                      });
                 })
                 ->whereBetween('date', [$startDate, $endDate])
+                ->with(['leave:id,user_id,status,reason'])
                 ->get()
                 ->keyBy('date');
 
@@ -892,8 +945,33 @@ class PayrollController extends Controller {
                 }
             }
 
+            // Calculate Emergency Leaves for this staff in this month
+            $emergencyProvedDays = 0;
+            $emergencyRejectedPenaltyDays = 0;
+            $processedEmergencyLeaveIds = [];
+
+            foreach ($userLeaves as $dateStr => $leaveDetail) {
+                $lv = $leaveDetail->leave;
+                $isEmergency = ($lv && stripos($lv->reason, '[Emergency Leave]') !== false) 
+                               || stripos($leaveDetail->type ?? '', 'Emergency') !== false;
+
+                if ($isEmergency) {
+                    $dayWeight = (stripos($leaveDetail->type ?? '', 'Half') !== false) ? 0.5 : 1.0;
+                    if ($lv && $lv->status == 2) {
+                        if (!in_array($lv->id, $processedEmergencyLeaveIds)) {
+                            $processedEmergencyLeaveIds[] = $lv->id;
+                            $emergencyRejectedPenaltyDays += 3.0;
+                        }
+                    } elseif ($lv && $lv->status == 1) {
+                        $emergencyProvedDays += $dayWeight;
+                    }
+                }
+            }
+
             // Sync salary total amount with earned allowances, leave deductions and deductions
-            $unpaidLeaves = max(0, (float)$total_leaves - (float)($salary->paid_leaves ?? 0));
+            $regular_absent_days = max(0, (float)$total_leaves - $emergencyProvedDays);
+            $regular_unpaid = max(0, $regular_absent_days - (float)($salary->paid_leaves ?? 0));
+            $unpaidLeaves = round($regular_unpaid + $emergencyProvedDays + $emergencyRejectedPenaltyDays, 1);
             $lwpAmount = round(((float)$salary->basic_salary / ($days ?: 30)) * $unpaidLeaves, 2);
 
             $totalAllowance = 0;

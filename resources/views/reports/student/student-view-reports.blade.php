@@ -87,6 +87,14 @@
                                 {{ __('Fees') }}
                             </a>
                         </li>
+                        <li class="nav-item">
+                            <a class="nav-link" id="communications-tab" data-toggle="tab" href="#communications" role="tab">
+                                <i class="fa fa-paper-plane-o mr-1"></i> {{ __('Messages & Notices') }}
+                                @if(isset($schoolCommunications) && $schoolCommunications->count() > 0)
+                                    <span class="badge badge-pill badge-primary ml-1">{{ $schoolCommunications->count() }}</span>
+                                @endif
+                            </a>
+                        </li>
                     </ul>
                     <div class="tab-content border-0 px-0" id="studentTabContent">
                         <div class="tab-pane fade show active py-3" id="profile" role="tabpanel">
@@ -151,13 +159,25 @@
                         </div>
                         <!-- Other tab panes can be filled as needed -->
                         <div class="tab-pane fade py-3" id="attendance" role="tabpanel">
-                            @include('reports.student.attendance-report-tab', ['sessionYears' => $sessionYears])
+                            @include('reports.student.attendance-report-tab', [
+                                'sessionYears' => $sessionYears,
+                                'sessionYear' => $sessionYear,
+                                'monthlyAttendance' => $monthlyAttendance,
+                                'attendanceYearSummary' => $attendanceYearSummary,
+                                'student' => $student
+                            ])
                         </div>
                         <div class="tab-pane fade py-3" id="exam" role="tabpanel">
                             @include('reports.student.exam-report-tab')
                         </div>
                         <div class="tab-pane fade py-3" id="fees" role="tabpanel">
                             @include('reports.student.fees-report-tab', ['studentFees' => $studentFees])
+                        </div>
+                        <div class="tab-pane fade py-3" id="communications" role="tabpanel">
+                            @include('reports.student.communications-report-tab', [
+                                'student' => $student,
+                                'communications' => $schoolCommunications
+                            ])
                         </div>
                     </div>
                 </div>

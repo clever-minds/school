@@ -160,11 +160,13 @@ class StaffApiController extends Controller
             // Get total leaves
             $leaves = $this->leave->builder()->where('status', 1)->where('user_id', $salary->staff->user_id)->withCount([
                 'leave_detail as full_leave' => function ($q) use ($salary) {
-                    $q->whereMonth('date', $salary->month)->whereYear('date', $salary->year)->where('type', 'Full');
+                    $q->whereMonth('date', $salary->month)->whereYear('date', $salary->year)->where(function($sq) {
+                        $sq->where('type', 'Full')->orWhere('type', 'Emergency');
+                    });
                 }
             ])->withCount([
                         'leave_detail as half_leave' => function ($q) use ($salary) {
-                            $q->whereMonth('date', $salary->month)->whereYear('date', $salary->year)->whereNot('type', 'Full');
+                            $q->whereMonth('date', $salary->month)->whereYear('date', $salary->year)->where('type', 'like', '%Half%');
                         }
                     ])->get();
 
@@ -304,11 +306,13 @@ class StaffApiController extends Controller
                 'leave' => function ($q) use ($month, $year) {
                     $q->where('status', 1)->withCount([
                         'leave_detail as full_leave' => function ($q) use ($month, $year) {
-                            $q->whereMonth('date', $month)->whereYear('date', $year)->where('type', 'Full');
+                            $q->whereMonth('date', $month)->whereYear('date', $year)->where(function($sq) {
+                                $sq->where('type', 'Full')->orWhere('type', 'Emergency');
+                            });
                         }
                     ])->withCount([
                                 'leave_detail as half_leave' => function ($q) use ($month, $year) {
-                                    $q->whereMonth('date', $month)->whereYear('date', $year)->whereNot('type', 'Full');
+                                    $q->whereMonth('date', $month)->whereYear('date', $year)->where('type', 'like', '%Half%');
 
                                 }
                             ])->with([
@@ -498,6 +502,14 @@ class StaffApiController extends Controller
             } else {
                 $sql = $this->leave->builder()->where('status', 0)->with('user:id,first_name,last_name,image,email,mobile', 'leave_detail', 'file')->orderBy('created_at', 'DESC')->get();
             }
+            $sql->map(function ($item) {
+                $isEmergency = stripos($item->reason, '[Emergency Leave]') !== false 
+                               || ($item->leave_detail && $item->leave_detail->contains(function($d) {
+                                   return stripos($d->type, 'Emergency') !== false;
+                               }));
+                $item->is_emergency = $isEmergency ? 1 : 0;
+                return $item;
+            });
             ResponseService::successResponse('Data Fetched Successfully', $sql);
         } catch (\Throwable $th) {
             ResponseService::logErrorResponse($th);
@@ -527,14 +539,20 @@ class StaffApiController extends Controller
 
             DB::commit();
 
+            $isEmergency = stripos($leave->reason, '[Emergency Leave]') !== false;
+
             if ($request->status == 1) {
                 $title = 'Approved';
-                $body = 'Your Leave Request Has Been Approved!';
+                $body = $isEmergency 
+                    ? 'Your Emergency Leave Request has been Approved (Reason verified - unpaid leave).'
+                    : 'Your Leave Request Has Been Approved!';
                 send_notification($user, $title, $body, $type);
             }
             if ($request->status == 2) {
-                $title = 'Rejcted';
-                $body = 'Your Leave Request Has Been Rejcted!';
+                $title = 'Rejected';
+                $body = $isEmergency 
+                    ? 'Your Emergency Leave Request was Rejected (Emergency reason not proved - 3 days salary deduction penalty applied).'
+                    : 'Your Leave Request Has Been Rejected!';
                 send_notification($user, $title, $body, $type);
             }
 

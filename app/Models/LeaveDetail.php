@@ -11,7 +11,7 @@ use App\Traits\LogsActivity;
 class LeaveDetail extends Model
 {
     use HasFactory, DateFormatTrait,LogsActivity;
-    protected $fillable = ['leave_id','date','status'];
+    protected $fillable = ['leave_id','date','type','status','school_id'];
     protected $hidden = ['created_at','updated_at'];
 
     /**

@@ -127,9 +127,6 @@ class HolidayController extends Controller
             );
         }
 
-        if ($request->apply_to_all_schools) {
-            $this->syncHolidayToAllSchools($data);
-        }
 
         ResponseService::successResponse('Data Stored Successfully');
 
@@ -368,108 +365,5 @@ class HolidayController extends Controller
         }
     }
 
-    /**
-     * Sync single holiday to all other schools
-     */
-    private function syncHolidayToAllSchools(array $data)
-    {
-        $currentSchoolId = Auth::user()->school_id;
-        $schools = School::on('mysql')->where('id', '!=', $currentSchoolId)->get();
-        $originalDb = Config::get('database.connections.school.database');
-
-        foreach ($schools as $school) {
-            try {
-                if (!empty($school->database_name)) {
-                    Config::set('database.connections.school.database', $school->database_name);
-                    DB::purge('school');
-                    DB::connection('school')->reconnect();
-                    DB::setDefaultConnection('school');
-                }
-
-                Holiday::create([
-                    'type'        => $data['type'],
-                    'date'        => $data['date'] ?? null,
-                    'end_date'    => $data['end_date'] ?? null,
-                    'title'       => $data['title'],
-                    'description' => $data['description'] ?? null,
-                    'school_id'   => $school->id,
-                ]);
-            } catch (Throwable $e) {
-                Log::error("Failed to sync holiday to school {$school->id}: " . $e->getMessage());
-            }
-        }
-
-        // Restore original connection
-        if (!empty($originalDb)) {
-            Config::set('database.connections.school.database', $originalDb);
-            DB::purge('school');
-            DB::connection('school')->reconnect();
-            DB::setDefaultConnection('school');
-        }
-    }
-
-    /**
-     * Sync all holidays of current school to all other tenant schools
-     */
-    public function syncToAllSchools(Request $request)
-    {
-        ResponseService::noFeatureThenRedirect('Holiday Management');
-        ResponseService::noPermissionThenRedirect('holiday-create');
-
-        try {
-            $currentSchoolId = Auth::user()->school_id;
-            $currentHolidays = Holiday::where('school_id', $currentSchoolId)->get();
-
-            if ($currentHolidays->isEmpty()) {
-                ResponseService::errorResponse('No holidays found to sync.');
-            }
-
-            $schools = School::on('mysql')->where('id', '!=', $currentSchoolId)->get();
-            $originalDb = Config::get('database.connections.school.database');
-            $syncedCount = 0;
-
-            foreach ($schools as $school) {
-                try {
-                    if (!empty($school->database_name)) {
-                        Config::set('database.connections.school.database', $school->database_name);
-                        DB::purge('school');
-                        DB::connection('school')->reconnect();
-                        DB::setDefaultConnection('school');
-                    }
-
-                    foreach ($currentHolidays as $curr) {
-                        Holiday::updateOrCreate(
-                            [
-                                'type'      => $curr->type,
-                                'date'      => $curr->getRawOriginal('date'),
-                                'title'     => $curr->title,
-                                'school_id' => $school->id,
-                            ],
-                            [
-                                'end_date'    => $curr->getRawOriginal('end_date'),
-                                'description' => $curr->description,
-                            ]
-                        );
-                    }
-                    $syncedCount++;
-                } catch (Throwable $e) {
-                    Log::error("Failed syncing holidays to school {$school->id}: " . $e->getMessage());
-                }
-            }
-
-            // Restore connection
-            if (!empty($originalDb)) {
-                Config::set('database.connections.school.database', $originalDb);
-                DB::purge('school');
-                DB::connection('school')->reconnect();
-                DB::setDefaultConnection('school');
-            }
-
-            ResponseService::successResponse("Holidays successfully synced to {$syncedCount} schools.");
-        } catch (Throwable $e) {
-            ResponseService::logErrorResponse($e, "HolidayController -> syncToAllSchools");
-            ResponseService::errorResponse();
-        }
-    }
 }
 

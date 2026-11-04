@@ -512,9 +512,18 @@ class ApiController extends Controller
             $from_date = min($dates);
             $to_date = max($dates);
 
+            $isEmergency = ($request->leave_type === 'emergency') 
+                           || $request->boolean('is_emergency') 
+                           || $request->input('is_emergency') == '1';
+
+            $reason = $request->reason;
+            if ($isEmergency && stripos($reason, '[Emergency Leave]') === false) {
+                $reason = '[Emergency Leave] ' . $reason;
+            }
+
             $leave_data = [
                 'user_id' => Auth::user()->id,
-                'reason' => $request->reason,
+                'reason' => $reason,
                 'from_date' => $from_date,
                 'to_date' => $to_date,
                 'status' => 0,
@@ -524,13 +533,20 @@ class ApiController extends Controller
             $holidays = explode(',', $leaveMaster->holiday);
 
             $leave = $this->leave->create($leave_data);
+            $data = [];
             foreach ($request->leave_details as $key => $leaves) {
                 $day = date('l', strtotime($leaves['date']));
-                if (!in_array($day, $holidays) && !in_array($leaves['date'], $public_holiday)) {
+                if ($isEmergency || (!in_array($day, $holidays) && !in_array($leaves['date'], $public_holiday))) {
+                    $chosenType = $leaves['type'];
+                    if ($isEmergency) {
+                        $detailType = (stripos($chosenType, 'Half') !== false) ? 'Emergency (Half)' : 'Emergency';
+                    } else {
+                        $detailType = $chosenType;
+                    }
                     $data[] = [
                         'leave_id' => $leave->id,
                         'date' => $leaves['date'],
-                        'type' => $leaves['type']
+                        'type' => $detailType
                     ];
                 } else {
                     ResponseService::errorResponse("please choose a valid date that is not a holiday or a public holiday");
@@ -597,9 +613,9 @@ class ApiController extends Controller
             $sessionYear = $this->cache->getDefaultSessionYear();
             $leaveMaster = $this->leaveMaster->builder();
             $sql = $this->leave->builder()->with('leave_detail')->where('user_id', Auth::user()->id)->withCount(['leave_detail as full_leave' => function ($q) {
-                $q->where('type', 'Full');
+                $q->where('type', 'Full')->orWhere('type', 'Emergency');
             }])->withCount(['leave_detail as half_leave' => function ($q) {
-                $q->whereNot('type', 'Full');
+                $q->where('type', 'like', '%Half%');
             }]);
 
             if ($request->session_year_id) {
@@ -626,6 +642,11 @@ class ApiController extends Controller
             $sql = $sql->map(function ($sql) {
                 $total_leaves = ($sql->half_leave / 2) + $sql->full_leave;
                 $sql->days = $total_leaves;
+                $isEmergency = stripos($sql->reason, '[Emergency Leave]') !== false 
+                               || ($sql->leave_detail && $sql->leave_detail->contains(function($d) {
+                                   return stripos($d->type, 'Emergency') !== false;
+                               }));
+                $sql->is_emergency = $isEmergency ? 1 : 0;
                 return $sql;
             });
             $data = [
@@ -682,9 +703,9 @@ class ApiController extends Controller
             $sessionYear = $this->cache->getDefaultSessionYear();
             $leaveMaster = $this->leaveMaster->builder();
             $sql = $this->leave->builder()->with('leave_detail','file')->withCount(['leave_detail as full_leave' => function ($q) {
-                $q->where('type', 'Full');
+                $q->where('type', 'Full')->orWhere('type', 'Emergency');
             }])->withCount(['leave_detail as half_leave' => function ($q) {
-                $q->whereNot('type', 'Full');
+                $q->where('type', 'like', '%Half%');
             }])->where('user_id', $request->staff_id);
 
             if ($request->session_year_id) {
@@ -717,6 +738,11 @@ class ApiController extends Controller
                 if ($sql->status == 1) {
                     $sql->taken_leaves = $total_leaves;
                 }
+                $isEmergency = stripos($sql->reason, '[Emergency Leave]') !== false 
+                               || ($sql->leave_detail && $sql->leave_detail->contains(function($d) {
+                                   return stripos($d->type, 'Emergency') !== false;
+                               }));
+                $sql->is_emergency = $isEmergency ? 1 : 0;
                 return $sql;
             });
             $data = [

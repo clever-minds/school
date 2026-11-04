@@ -698,7 +698,6 @@ Route::post('/admin/impersonation-exit',
         Route::resource('announcement', AnnouncementController::class);
 
         /*** Holiday ***/
-        Route::post('holiday/sync-to-all', [HolidayController::class, 'syncToAllSchools'])->name('holiday.sync-to-all');
         Route::resource('holiday', HolidayController::class);
 
         /*** Assignment ***/
@@ -842,7 +841,9 @@ Route::post('/admin/impersonation-exit',
             // Fees Report
             Route::get('/report', [FeesController::class, 'feesReportIndex'])->name('fees.report.index');
             Route::get('/report/list', [FeesController::class, 'feesReportList'])->name('fees.report.list');
-           
+
+            // Public Fee Payment Link Generation
+            Route::post('/generate-payment-link', [\App\Http\Controllers\PublicFeesPaymentController::class, 'generateLink'])->name('fees.generate.payment.link');
         });
         Route::resource('fees', FeesController::class);
 
@@ -1312,3 +1313,9 @@ Route::post('/career/document-upload/{token}', [App\Http\Controllers\TeacherInte
 
 Route::get('/career/offer-letter/{token}', [App\Http\Controllers\TeacherInterviewController::class, 'showOfferLetter'])->name('career.offer-letter'); Route::post('/career/offer-letter/{token}', [App\Http\Controllers\TeacherInterviewController::class, 'actionOfferLetter'])->name('career.offer-letter.action');
 Route::get('/career/teacher-registration/{token}', [App\Http\Controllers\TeacherInterviewController::class, 'showRegistrationForm'])->name('career.teacher-registration'); Route::post('/career/teacher-registration/{token}', [App\Http\Controllers\TeacherInterviewController::class, 'submitRegistrationForm'])->name('career.teacher-registration.submit');
+
+// Public Student Fee Payment Routes
+Route::get('/pay-fees/{token}', [\App\Http\Controllers\PublicFeesPaymentController::class, 'showPaymentPage'])->name('fees.public.pay');
+Route::post('/pay-fees/{token}/order', [\App\Http\Controllers\PublicFeesPaymentController::class, 'createPaymentOrder'])->middleware('throttle:15,1')->name('fees.public.order');
+Route::post('/pay-fees/{token}/verify', [\App\Http\Controllers\PublicFeesPaymentController::class, 'verifyPayment'])->middleware('throttle:15,1')->name('fees.public.verify');
+Route::get('/pay-fees/{token}/receipt/{feesPaidId}', [\App\Http\Controllers\PublicFeesPaymentController::class, 'downloadReceipt'])->name('fees.public.receipt');

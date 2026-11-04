@@ -86,11 +86,11 @@ class StaffLeaveApiController extends Controller
             }
 
             $sql = $sql->withCount(['leave_detail as full_leave' => function ($q) {
-                $q->where('type', 'Full');
+                $q->where('type', 'Full')->orWhere('type', 'Emergency');
             }]);
 
             $sql = $sql->withCount(['leave_detail as half_leave' => function ($q) {
-                $q->whereNot('type', 'Full');
+                $q->where('type', 'like', '%Half%');
             }]);
 
             if ($filter_upcoming) {
@@ -125,6 +125,11 @@ class StaffLeaveApiController extends Controller
             foreach ($res as $row) {
                 $tempRow = $row->toArray();
                 $tempRow['days'] = $row->full_leave + ($row->half_leave / 2);
+                $isEmergency = stripos($row->reason, '[Emergency Leave]') !== false 
+                               || ($row->leave_detail && $row->leave_detail->contains(function($d) {
+                                   return stripos($d->type, 'Emergency') !== false;
+                               }));
+                $tempRow['is_emergency'] = $isEmergency ? 1 : 0;
                 $rows[] = $tempRow;
             }
 
@@ -163,9 +168,18 @@ class StaffLeaveApiController extends Controller
         try {
             DB::beginTransaction();
             
+            $isEmergency = ($request->leave_type === 'emergency') 
+                           || $request->boolean('is_emergency') 
+                           || $request->input('is_emergency') == '1';
+
+            $reason = $request->reason;
+            if ($isEmergency && stripos($reason, '[Emergency Leave]') === false) {
+                $reason = '[Emergency Leave] ' . $reason;
+            }
+
             $data = [
                 'user_id' => Auth::user()->id,
-                'reason' => $request->reason,
+                'reason' => $reason,
                 'from_date' => date('Y-m-d', strtotime($request->from_date)),
                 'to_date' => date('Y-m-d', strtotime($request->to_date)),
                 'leave_master_id' => $request->leave_master_id
@@ -175,10 +189,16 @@ class StaffLeaveApiController extends Controller
             $leaveDetails = [];
             if (is_array($request->type) || is_object($request->type)) {
                 foreach ($request->type as $key => $type) {
+                    $chosenType = is_array($type) ? $type[0] : $type;
+                    if ($isEmergency) {
+                        $detailType = (stripos($chosenType, 'Half') !== false) ? 'Emergency (Half)' : 'Emergency';
+                    } else {
+                        $detailType = $chosenType;
+                    }
                     $leaveDetails[] = [
                         'leave_id' => $leave->id,
                         'date' => date('Y-m-d', strtotime($key)),
-                        'type' => is_array($type) ? $type[0] : $type
+                        'type' => $detailType
                     ];
                 }
                 $this->leaveDetail->createBulk($leaveDetails);
@@ -335,11 +355,11 @@ class StaffLeaveApiController extends Controller
             }
 
             $sql = $sql->withCount(['leave_detail as full_leave' => function ($q) {
-                $q->where('type', 'Full');
+                $q->where('type', 'Full')->orWhere('type', 'Emergency');
             }]);
 
             $sql = $sql->withCount(['leave_detail as half_leave' => function ($q) {
-                $q->whereNot('type', 'Full');
+                $q->where('type', 'like', '%Half%');
             }]);
 
             $total = $sql->count();
@@ -351,6 +371,11 @@ class StaffLeaveApiController extends Controller
                 $tempRow = $row->toArray();
                 $tempRow['user_name'] = $row->user ? $row->user->first_name . ' ' . $row->user->last_name : '';
                 $tempRow['days'] = $row->full_leave + ($row->half_leave / 2);
+                $isEmergency = stripos($row->reason, '[Emergency Leave]') !== false 
+                               || ($row->leave_detail && $row->leave_detail->contains(function($d) {
+                                   return stripos($d->type, 'Emergency') !== false;
+                               }));
+                $tempRow['is_emergency'] = $isEmergency ? 1 : 0;
                 $rows[] = $tempRow;
             }
 
@@ -385,18 +410,24 @@ class StaffLeaveApiController extends Controller
             ];
             $leave = $this->leave->update($request->id, $data);
 
+            $isEmergency = stripos($leave->reason, '[Emergency Leave]') !== false;
+
             if ($request->status == 1) { // 1 = Approved
                 $user = $this->user->builder()->where('id', $leave->user_id)->pluck('id');
                 $type_push = "Leave";
                 $title = 'Your Leave is Approved';
-                $body = 'Your Leave is Approved for Reason : ' . $leave->reason;
+                $body = $isEmergency 
+                    ? 'Your Emergency Leave Request has been Approved (Reason verified - unpaid leave).'
+                    : 'Your Leave is Approved for Reason : ' . $leave->reason;
                 send_notification($user, $title, $body, $type_push);
             }
             if ($request->status == 2) { // 2 = Rejected
                 $user = $this->user->builder()->where('id', $leave->user_id)->pluck('id');
                 $type_push = "Leave";
                 $title = 'Your Leave is Rejected';
-                $body = 'Your Leave is Rejected for Reason : ' . $leave->reason;
+                $body = $isEmergency 
+                    ? 'Your Emergency Leave Request was Rejected (Emergency reason not proved - 3 days salary deduction penalty applied).'
+                    : 'Your Leave is Rejected for Reason : ' . $leave->reason;
                 send_notification($user, $title, $body, $type_push);
             }
             
@@ -443,11 +474,11 @@ class StaffLeaveApiController extends Controller
             }
 
             $sql = $sql->withCount(['leave_detail as full_leave' => function ($q) {
-                $q->where('type', 'Full');
+                $q->where('type', 'Full')->orWhere('type', 'Emergency');
             }]);
 
             $sql = $sql->withCount(['leave_detail as half_leave' => function ($q) {
-                $q->whereNot('type', 'Full');
+                $q->where('type', 'like', '%Half%');
             }]);
 
             $total = $sql->count();
@@ -459,6 +490,11 @@ class StaffLeaveApiController extends Controller
                 $tempRow = $row->toArray();
                 $tempRow['user_name'] = $row->user ? $row->user->first_name . ' ' . $row->user->last_name : '';
                 $tempRow['days'] = $row->full_leave + ($row->half_leave / 2);
+                $isEmergency = stripos($row->reason, '[Emergency Leave]') !== false 
+                               || ($row->leave_detail && $row->leave_detail->contains(function($d) {
+                                   return stripos($d->type, 'Emergency') !== false;
+                               }));
+                $tempRow['is_emergency'] = $isEmergency ? 1 : 0;
                 $rows[] = $tempRow;
             }
 

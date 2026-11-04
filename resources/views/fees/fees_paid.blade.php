@@ -138,6 +138,7 @@
             </div>
         </div>
     </div>
+    @include('fees.payment_link_modal')
 @endsection
 @section('js')
     <script>

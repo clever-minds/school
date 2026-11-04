@@ -59,7 +59,7 @@
                                 <th scope="col" data-field="days">{{ __('total') }}</th>
                                 <th scope="col" data-formatter="descriptionFormatter" data-events="tableDescriptionEvents" data-field="reason">{{ __('reason') }}</th>
                                 <th scope="col" data-formatter="fileFormatter" data-field="files">{{ __('attachments') }}</th>
-                                <th scope="col" data-formatter="leaveStatusFormatter" data-field="status">{{ __('status') }}</th>
+                                <th scope="col" data-formatter="emergencyLeaveStatusFormatter" data-field="status">{{ __('status') }}</th>
                                 <th scope="col" data-field="created_at" >{{ __('created_at') }}</th>
                                 <th data-events="leaveEvents" scope="col" data-field="operate" data-escape="false">{{ __('action') }}</th>
                             </tr>
@@ -106,6 +106,16 @@
                                     </div>
                                 </div>
                             </div>
+
+                            <div id="emergency_notice_in_modal" class="alert alert-warning p-3 mb-3" style="display: none; border-left: 4px solid #ff9800;">
+                                <h6 class="font-weight-bold text-danger mb-1">
+                                    <i class="fa fa-ambulance mr-1"></i> {{ __('Emergency Leave Request') }}
+                                </h6>
+                                <p class="small text-dark mb-0">
+                                    <strong>{{ __('Rule') }}:</strong> {{ __('If approved (reason proved), this leave is strictly UNPAID (paid leave will not apply). If rejected (reason not proved), 3 days salary deduction penalty will be applied in payroll.') }}
+                                </p>
+                            </div>
+
                             <div class="row form-group">
                                 <div class="col-sm-12 col-md-12">
                                     <label>{{ __('reason') }} <span class="text-danger">*</span></label>
@@ -147,4 +157,46 @@
             </div>
         </div>
     </div>
+@endsection
+
+@section('script')
+    <script>
+        function emergencyLeaveStatusFormatter(value, row) {
+            let html = '';
+            let isEmergency = row.is_emergency || (row.reason && row.reason.indexOf('[Emergency Leave]') !== -1);
+            if (isEmergency) {
+                html += "<span class='badge badge-warning text-dark mr-1 mb-1'><i class='fa fa-ambulance'></i> Emergency</span><br>";
+            }
+            if (value == 0) {
+                html += "<span class='badge badge-warning'>" + (window.trans && window.trans["pending"] ? window.trans["pending"] : "Pending") + "</span>";
+            } else if (value == 1) {
+                html += "<span class='badge badge-success'>" + (window.trans && window.trans["approved"] ? window.trans["approved"] : "Approved") + "</span>";
+                if (isEmergency) {
+                    html += "<br><span class='badge badge-info mt-1'><i class='fa fa-check-circle'></i> Reason Proved (Unpaid)</span>";
+                }
+            } else {
+                html += "<span class='badge badge-danger'>" + (window.trans && window.trans["rejected"] ? window.trans["rejected"] : "Rejected") + "</span>";
+                if (isEmergency) {
+                    html += "<br><span class='badge badge-danger mt-1'><i class='fa fa-times-circle'></i> Reason Not Proved (-3d)</span>";
+                }
+            }
+            return html;
+        }
+
+        $(document).ready(function () {
+            if (window.leaveEvents && window.leaveEvents['click .edit-data']) {
+                const origEdit = window.leaveEvents['click .edit-data'];
+                window.leaveEvents['click .edit-data'] = function (e, value, row) {
+                    origEdit(e, value, row);
+
+                    let isEmergency = row.is_emergency || (row.reason && row.reason.indexOf('[Emergency Leave]') !== -1);
+                    if (isEmergency) {
+                        $('#emergency_notice_in_modal').slideDown();
+                    } else {
+                        $('#emergency_notice_in_modal').slideUp();
+                    }
+                };
+            }
+        });
+    </script>
 @endsection

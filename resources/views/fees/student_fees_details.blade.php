@@ -62,6 +62,16 @@
                                                     <i class="fa fa-dollar"></i> {{ __('Pay Fees') }}
                                                 </a>
 
+                                                @php
+                                                    $paidCompAmount = $feesPaid ? $feesPaid->compulsory_fee->sum('amount') : 0;
+                                                    $remainingFeeAmount = max(0, $fee->total_compulsory_fees - $paidCompAmount);
+                                                @endphp
+                                                @if($remainingFeeAmount > 0)
+                                                    <button type="button" class="btn btn-sm btn-gradient-info mb-1 generate-payment-link-btn" title="{{ __('Payment Link') }}" data-student-id="{{ $student->id }}" data-student-name="{{ $student->first_name }} {{ $student->last_name }}" data-fee-id="{{ $fee->id }}" data-remaining="{{ $remainingFeeAmount }}">
+                                                        <i class="fa fa-link"></i> {{ __('Payment Link') }}
+                                                    </button>
+                                                @endif
+
                                                 @if($feesPaid)
                                                     <a href="{{ route('fees.paid.receipt.pdf', $feesPaid->id) }}" target="_blank" class="btn btn-sm btn-gradient-primary mb-1" title="{{ __('generate_pdf') }}">
                                                         <i class="fa fa-file-pdf-o"></i> {{ __('Receipt') }}
@@ -84,4 +94,5 @@
             </div>
         </div>
     </div>
+    @include('fees.payment_link_modal')
 @endsection
