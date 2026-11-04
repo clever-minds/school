@@ -114,23 +114,85 @@ class PublicFeesPaymentController extends Controller
 
             $fees_id = $request->input('fees_id');
             if ($fees_id) {
-                $fee = Fee::where('id', $fees_id)->first();
+                $fee = Fee::with('fees_class_type.fees_type')->where('id', $fees_id)->first();
             } else {
-                $fee = Fee::where('class_id', $class_id)->where('session_year_id', $sessionYear->id ?? null)->first();
+                // Find all fees for this class & session year
+                $candidateFees = Fee::with('fees_class_type.fees_type')
+                    ->where('class_id', $class_id)
+                    ->where('session_year_id', $sessionYear->id ?? null)
+                    ->get();
+
+                $fee = null;
+                // Prefer pending Tuition Fee
+                foreach ($candidateFees as $candidate) {
+                    $isTuition = false;
+                    foreach ($candidate->fees_class_type as $fct) {
+                        $typeName = strtolower($fct->fees_type->name ?? '');
+                        if (str_contains($typeName, 'tuition') || str_contains($typeName, 'tution')) {
+                            $isTuition = true;
+                            break;
+                        }
+                    }
+                    if ($isTuition) {
+                        $fp = FeesPaid::where('student_id', $student_id)
+                            ->where('fees_id', $candidate->id)
+                            ->withSum('compulsory_fee', 'amount')
+                            ->first();
+                        $paid = $fp ? ($fp->compulsory_fee_sum_amount ?? 0) : 0;
+                        $tot = $candidate->total_compulsory_fees 
+                            ?? ($candidate->fees_class_type ? $candidate->fees_class_type->where('optional', 0)->sum('amount') : 0);
+                        if (($tot - $paid) > 0) {
+                            $fee = $candidate;
+                            break;
+                        }
+                    }
+                }
+
+                // If all tuition fees paid or not found, fallback to first tuition fee
+                if (!$fee) {
+                    foreach ($candidateFees as $candidate) {
+                        foreach ($candidate->fees_class_type as $fct) {
+                            $typeName = strtolower($fct->fees_type->name ?? '');
+                            if (str_contains($typeName, 'tuition') || str_contains($typeName, 'tution')) {
+                                $fee = $candidate;
+                                break 2;
+                            }
+                        }
+                    }
+                }
             }
 
             if (!$fee) {
-                return response()->json(['error' => true, 'message' => 'No active fee structure found for this student.'], 404);
+                return response()->json(['error' => true, 'message' => 'No active Tuition Fee structure found for this student.'], 404);
             }
 
-            // Calculate pending balance
+            // Verify that this fee structure is of type Tuition Fee
+            $isTuitionFee = false;
+            if ($fee->fees_class_type) {
+                foreach ($fee->fees_class_type as $fct) {
+                    $typeName = strtolower($fct->fees_type->name ?? '');
+                    if (str_contains($typeName, 'tuition') || str_contains($typeName, 'tution')) {
+                        $isTuitionFee = true;
+                        break;
+                    }
+                }
+            }
+
+            if (!$isTuitionFee) {
+                return response()->json(['error' => true, 'message' => 'Payment links can only be generated for Tuition Fees.'], 400);
+            }
+
+            // Calculate pending balance with reliable eager-loaded compulsory sum
+            $totalCompulsory = $fee->total_compulsory_fees 
+                ?? ($fee->fees_class_type ? $fee->fees_class_type->where('optional', 0)->sum('amount') : 0);
+
             $feesPaid = FeesPaid::where('student_id', $student_id)
                 ->where('fees_id', $fee->id)
                 ->withSum('compulsory_fee', 'amount')
                 ->first();
 
             $paidAmount = $feesPaid ? ($feesPaid->compulsory_fee_sum_amount ?? 0) : 0;
-            $remainingAmount = max(0, $fee->total_compulsory_fees - $paidAmount);
+            $remainingAmount = max(0, $totalCompulsory - $paidAmount);
 
             if ($remainingAmount <= 0) {
                 return response()->json(['error' => true, 'message' => 'Fees for this student are already fully paid!'], 400);
@@ -232,7 +294,8 @@ class PublicFeesPaymentController extends Controller
             ->first();
 
         $paidAmount = $feesPaid ? $feesPaid->compulsory_fee->sum('amount') : 0;
-        $totalCompulsoryFees = $fee->total_compulsory_fees;
+        $totalCompulsoryFees = $fee->total_compulsory_fees 
+            ?? ($fee->fees_class_type ? $fee->fees_class_type->where('optional', 0)->sum('amount') : 0);
         $remainingAmount = max(0, $totalCompulsoryFees - $paidAmount);
 
         // Enforce server-side target amount: Cannot exceed remaining balance
@@ -304,7 +367,10 @@ class PublicFeesPaymentController extends Controller
                 'student.guardian'
             ])->findOrFail($payload['student_id']);
 
-            $fee = Fee::findOrFail($payload['fees_id']);
+            $fee = Fee::with('fees_class_type.fees_type')->findOrFail($payload['fees_id']);
+
+            $totalCompulsory = $fee->total_compulsory_fees 
+                ?? ($fee->fees_class_type ? $fee->fees_class_type->where('optional', 0)->sum('amount') : 0);
 
             // Recalculate outstanding balance on server
             $feesPaid = FeesPaid::where('student_id', $studentUser->id)
@@ -312,7 +378,7 @@ class PublicFeesPaymentController extends Controller
                 ->withSum('compulsory_fee', 'amount')
                 ->first();
             $paidAmount = $feesPaid ? ($feesPaid->compulsory_fee_sum_amount ?? 0) : 0;
-            $remainingAmount = max(0, $fee->total_compulsory_fees - $paidAmount);
+            $remainingAmount = max(0, $totalCompulsory - $paidAmount);
 
             if ($remainingAmount <= 0) {
                 return response()->json(['error' => true, 'message' => 'Fees for this student have already been fully paid!'], 400);
@@ -516,7 +582,9 @@ class PublicFeesPaymentController extends Controller
             ]);
 
             $studentUser = User::findOrFail($payload['student_id']);
-            $fee = Fee::findOrFail($payload['fees_id']);
+            $fee = Fee::with('fees_class_type.fees_type')->findOrFail($payload['fees_id']);
+            $totalCompulsory = $fee->total_compulsory_fees 
+                ?? ($fee->fees_class_type ? $fee->fees_class_type->where('optional', 0)->sum('amount') : 0);
             $sessionYear = SessionYear::where('default', 1)->first() ?? SessionYear::orderBy('id', 'desc')->first();
             $class_id = $studentUser->student->class_section->class_id ?? null;
 
@@ -532,7 +600,7 @@ class PublicFeesPaymentController extends Controller
                 : 0;
 
             $newTotal = $existingCompulsorySum + $paymentTransaction->amount;
-            $isFullyPaid = ($newTotal >= $fee->total_compulsory_fees) ? 1 : 0;
+            $isFullyPaid = ($newTotal >= $totalCompulsory) ? 1 : 0;
 
             $feesPaid = FeesPaid::updateOrCreate(
                 ['id' => $feesPaid->id ?? null],

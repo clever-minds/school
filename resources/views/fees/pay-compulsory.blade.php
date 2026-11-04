@@ -16,7 +16,19 @@
             <div class="col-md-12 grid-margin stretch-card search-container">
                 <div class="card">
                     <div class="card-header d-flex justify-content-end align-items-center">
-                        @if(!$isFullyPaid)
+                        @php
+                            $isTuitionFee = false;
+                            if ($fees->fees_class_type) {
+                                foreach ($fees->fees_class_type as $fct) {
+                                    $typeName = strtolower($fct->fees_type->name ?? '');
+                                    if (str_contains($typeName, 'tuition') || str_contains($typeName, 'tution')) {
+                                        $isTuitionFee = true;
+                                        break;
+                                    }
+                                }
+                            }
+                        @endphp
+                        @if(!$isFullyPaid && $isTuitionFee)
                             <button type="button" class="btn btn-gradient-info mr-2 generate-payment-link-btn" title="{{ __('Payment Link') }}" data-student-id="{{ $student->id }}" data-student-name="{{ $student->full_name }}" data-fee-id="{{ $fees->id }}" data-remaining="{{ $fees->remaining_amount }}">
                                 <i class="fa fa-link"></i> {{ __('Send Payment Link') }}
                             </button>

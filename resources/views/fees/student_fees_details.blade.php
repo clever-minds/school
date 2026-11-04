@@ -64,9 +64,22 @@
 
                                                 @php
                                                     $paidCompAmount = $feesPaid ? $feesPaid->compulsory_fee->sum('amount') : 0;
-                                                    $remainingFeeAmount = max(0, $fee->total_compulsory_fees - $paidCompAmount);
+                                                    $totalCompulsory = $fee->total_compulsory_fees 
+                                                        ?? ($fee->fees_class_type ? $fee->fees_class_type->where('optional', 0)->sum('amount') : 0);
+                                                    $remainingFeeAmount = max(0, $totalCompulsory - $paidCompAmount);
+
+                                                    $isTuitionFee = false;
+                                                    if ($fee->fees_class_type) {
+                                                        foreach ($fee->fees_class_type as $fct) {
+                                                            $typeName = strtolower($fct->fees_type->name ?? '');
+                                                            if (str_contains($typeName, 'tuition') || str_contains($typeName, 'tution')) {
+                                                                $isTuitionFee = true;
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
                                                 @endphp
-                                                @if($remainingFeeAmount > 0)
+                                                @if($isTuitionFee && $remainingFeeAmount > 0)
                                                     <button type="button" class="btn btn-sm btn-gradient-info mb-1 generate-payment-link-btn" title="{{ __('Payment Link') }}" data-student-id="{{ $student->id }}" data-student-name="{{ $student->first_name }} {{ $student->last_name }}" data-fee-id="{{ $fee->id }}" data-remaining="{{ $remainingFeeAmount }}">
                                                         <i class="fa fa-link"></i> {{ __('Payment Link') }}
                                                     </button>

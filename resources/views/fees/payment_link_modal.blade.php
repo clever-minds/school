@@ -79,10 +79,11 @@ $(document).ready(function () {
     // Open modal on click of any .generate-payment-link-btn
     $(document).on('click', '.generate-payment-link-btn', function (e) {
         e.preventDefault();
-        const studentId = $(this).data('student-id');
-        const studentName = $(this).data('student-name');
-        const feeId = $(this).data('fee-id') || '';
-        const remaining = parseFloat($(this).data('remaining')) || 0;
+        const $btn = $(this);
+        const studentId = $btn.attr('data-student-id') || $btn.data('student-id');
+        const studentName = $btn.attr('data-student-name') || $btn.data('student-name');
+        const feeId = $btn.attr('data-fee-id') || $btn.data('fee-id') || $btn.attr('data-fees-id') || $btn.data('fees-id') || '';
+        const remaining = parseFloat($btn.attr('data-remaining') || $btn.data('remaining')) || 0;
 
         $('#link_modal_student_id').val(studentId);
         $('#link_modal_fees_id').val(feeId);

@@ -764,7 +764,7 @@ class FeesController extends Controller
         $res = $sql->get();
 
         $sessionYearId = $requestSessionYearId ?: $this->cache->getDefaultSessionYear()->id;
-        $feesByClass = \App\Models\Fee::where('session_year_id', $sessionYearId)->with('fees_class_type')->get()->groupBy('class_id');
+        $feesByClass = \App\Models\Fee::where('session_year_id', $sessionYearId)->with('fees_class_type.fees_type')->get()->groupBy('class_id');
 
         $settings = $this->cache->getSchoolSettings();
         $currencySymbol = $settings['currency_symbol'] ?? '';
@@ -872,10 +872,38 @@ class FeesController extends Controller
             $tempRow['paid_amount'] = $paid_amount;
             $tempRow['fees_status'] = $fees_status;
 
+            // Find active Tuition Fee with remaining balance
+            $pendingTuitionFee = null;
+            $remainingTuitionAmount = 0;
+            foreach ($classFees as $cfee) {
+                $isTuition = false;
+                if ($cfee->fees_class_type) {
+                    foreach ($cfee->fees_class_type as $fct) {
+                        $typeName = strtolower($fct->fees_type->name ?? '');
+                        if (str_contains($typeName, 'tuition') || str_contains($typeName, 'tution')) {
+                            $isTuition = true;
+                            break;
+                        }
+                    }
+                }
+                if ($isTuition) {
+                    $fPaid = $feesPaidRecords->firstWhere('fees_id', $cfee->id);
+                    $paidComp = $fPaid ? ($fPaid->compulsory_fee_sum_amount ?? 0) : 0;
+                    $totComp = $cfee->total_compulsory_fees 
+                        ?? ($cfee->fees_class_type ? $cfee->fees_class_type->where('optional', 0)->sum('amount') : 0);
+                    $rem = max(0, $totComp - $paidComp);
+                    if ($rem > 0) {
+                        $pendingTuitionFee = $cfee;
+                        $remainingTuitionAmount = $rem;
+                        break;
+                    }
+                }
+            }
+
             $remaining_compulsory = max(0, $total_compulsory_fees - $paid_amount);
             $tempRow['operate'] = '<a href="' . route('fees.paid.student', $row->id) . '" class="btn btn-xs btn-gradient-primary btn-rounded btn-icon mr-1" title="View Fees"><i class="fa fa-money"></i></a>';
-            if ($remaining_compulsory > 0) {
-                $tempRow['operate'] .= '<button type="button" class="btn btn-xs btn-gradient-success btn-rounded btn-icon generate-payment-link-btn" title="Generate Payment Link" data-student-id="' . $row->id . '" data-student-name="' . htmlspecialchars($row->full_name, ENT_QUOTES) . '" data-remaining="' . $remaining_compulsory . '"><i class="fa fa-link"></i></button>';
+            if ($pendingTuitionFee && $remainingTuitionAmount > 0) {
+                $tempRow['operate'] .= '<button type="button" class="btn btn-xs btn-gradient-success btn-rounded btn-icon generate-payment-link-btn" title="Generate Payment Link" data-student-id="' . $row->id . '" data-student-name="' . htmlspecialchars($row->full_name, ENT_QUOTES) . '" data-fee-id="' . $pendingTuitionFee->id . '" data-remaining="' . $remainingTuitionAmount . '"><i class="fa fa-link"></i></button>';
             }
             
             $rows[] = $tempRow;
@@ -902,7 +930,7 @@ class FeesController extends Controller
             ->where('session_year_id', $sessionYear->id)
             ->with([
                 'installments',
-                'fees_class_type',
+                'fees_class_type.fees_type',
                 'fees_paid' => function ($q) use ($student_id) {
                     $q->where('student_id', $student_id)
                         ->with('compulsory_fee', 'optional_fee');
