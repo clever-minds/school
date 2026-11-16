@@ -99,7 +99,8 @@ class StaffController extends Controller {
         }
 
       
-        return response(view('staff.index', compact('roles', 'schools', 'features', 'allowances', 'deductions', 'extraFields', 'sessionYears')));
+        $staffTimeSlots = \App\Models\StaffTimeSlot::Owner()->where('status', 1)->get();
+        return response(view('staff.index', compact('roles', 'schools', 'features', 'allowances', 'deductions', 'extraFields', 'sessionYears', 'staffTimeSlots')));
     }
 
     public function store(Request $request) {
@@ -215,20 +216,22 @@ class StaffController extends Controller {
 
             if(Auth::user() && Auth::user()->school_id) {
                 $staff = $this->staff->create([
-                    'user_id'       => $user->id,
-                    'qualification' => null,
-                    'salary'        => $request->salary ?? 0,
-                    'joining_date' => date('Y-m-d',strtotime($request->joining_date)),
-                    'session_year_id' => $request->session_year_id,
+                    'user_id'              => $user->id,
+                    'qualification'        => null,
+                    'salary'               => $request->salary ?? 0,
+                    'joining_date'         => date('Y-m-d',strtotime($request->joining_date)),
+                    'session_year_id'      => $request->session_year_id,
                     'join_session_year_id' => $request->session_year_id,
-                    'leave_session_year_id' => null
+                    'leave_session_year_id'=> null,
+                    'staff_time_slot_id'   => $request->staff_time_slot_id ?? null,
                 ]); 
             } else {
                 $staff = $this->staff->create([
-                    'user_id'       => $user->id,
-                    'qualification' => null,
-                    'salary'        => $request->salary ?? 0,
-                    'joining_date' => date('Y-m-d',strtotime($request->joining_date)),
+                    'user_id'            => $user->id,
+                    'qualification'      => null,
+                    'salary'             => $request->salary ?? 0,
+                    'joining_date'       => date('Y-m-d',strtotime($request->joining_date)),
+                    'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
                 ]);
             }
 
@@ -324,7 +327,7 @@ class StaffController extends Controller {
                     $q->whereNot('name', 'Teacher');
                 });
             })
-            ->with('staff', 'roles', 'support_school.school');
+            ->with('staff', 'staff.staff_time_slot', 'roles', 'support_school.school');
 
 
       
@@ -386,6 +389,8 @@ class StaffController extends Controller {
             $tempRow['no'] = $no++;
             $tempRow['dob_org'] = $row->getRawOriginal('dob');
             $tempRow['joining_date_org'] = $row->staff ? $row->staff->getRawOriginal('joining_date') : null;
+            $tempRow['staff_time_slot_id'] = $row->staff ? $row->staff->staff_time_slot_id : null;
+            $tempRow['staff_time_slot_name'] = $row->staff && $row->staff->staff_time_slot ? $row->staff->staff_time_slot->name : '-';
             $tempRow['support_school_id'] = $row->support_school->pluck('school_id');
             $tempRow['operate'] = $operate;
             $tempRow['roles_name'] = $row->roles->pluck('name');   
@@ -484,8 +489,9 @@ class StaffController extends Controller {
                 $user->assignRole($newRole);
             }
             $this->staff->update($user->staff->id, [
-                'salary' => $request->salary,
-                'joining_date' => date('Y-m-d',strtotime($request->joining_date))
+                'salary'             => $request->salary,
+                'joining_date'       => date('Y-m-d',strtotime($request->joining_date)),
+                'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
             ]);
 
             if ($user->school_id) {

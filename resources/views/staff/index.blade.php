@@ -94,6 +94,15 @@
                                     {!! Form::text('joining_date', null, ['placeholder' => __('joining_date'), 'class' => 'datepicker-popup form-control','autocomplete'=>'off']) !!}
                                 </div>
                                 <div class="form-group col-sm-12 col-md-4">
+                                    <label for="staff_time_slot_id">{{ __('Time Slot') }}</label>
+                                    <select name="staff_time_slot_id" id="staff_time_slot_id" class="form-control">
+                                        <option value="">{{ __('Select Time Slot') }}</option>
+                                        @foreach($staffTimeSlots ?? [] as $slot)
+                                            <option value="{{ $slot->id }}">{{ $slot->name }} ({{ \Carbon\Carbon::parse($slot->start_time)->format('h:i A') }} - {{ \Carbon\Carbon::parse($slot->end_time)->format('h:i A') }})</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div class="form-group col-sm-12 col-md-4">
                                     <label>{{ __('status') }} <span class="text-danger">*</span></label><br>
                                     <div class="d-flex">
                                         <div class="form-check form-check-inline">
@@ -345,6 +354,7 @@
                                 <th scope="col" data-field="no">{{ __('no.') }}</th>
                                 <th scope="col" data-field="full_name" data-sortable="true" data-formatter="StaffNameFormatter">{{ __('name') }}</th>
                                 <th scope="col" data-field="roles_name" data-sortable="false">{{ __('role') }}</th>
+                                <th scope="col" data-field="staff_time_slot_name" data-sortable="false">{{ __('Time Slot') }}</th>
                                 <th scope="col" data-field="mobile" data-sortable="true">{{ __('mobile') }}</th>
                                 @if (!Auth::user()->school_id)
                                     <th scope="col" data-field="staff.salary" data-visible="false">{{ __('Salary') }}</th>
@@ -430,6 +440,15 @@
                                         <div class="form-group col-sm-12 col-md-4">
                                             <label for="joining_date">{{ __('joining_date') }}</label>
                                             {!! Form::text('joining_date', null, ['placeholder' => __('joining_date'), 'class' => 'datepicker-popup form-control','autocomplete'=>'off','id' => 'edit_joining_date']) !!}
+                                        </div>
+                                        <div class="form-group col-sm-12 col-md-4">
+                                            <label for="edit_staff_time_slot_id">{{ __('Time Slot') }}</label>
+                                            <select name="staff_time_slot_id" id="edit_staff_time_slot_id" class="form-control">
+                                                <option value="">{{ __('Select Time Slot') }}</option>
+                                                @foreach($staffTimeSlots ?? [] as $slot)
+                                                    <option value="{{ $slot->id }}">{{ $slot->name }} ({{ \Carbon\Carbon::parse($slot->start_time)->format('h:i A') }} - {{ \Carbon\Carbon::parse($slot->end_time)->format('h:i A') }})</option>
+                                                @endforeach
+                                            </select>
                                         </div>
                                     @endif
 

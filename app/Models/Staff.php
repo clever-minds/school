@@ -16,12 +16,17 @@ class Staff extends Model {
         'user_id',
         'qualification',
         'salary',
+        'staff_time_slot_id',
         'joining_date',
         'session_year_id',
         'join_session_year_id',
         'leave_session_year_id'
     ];
     protected $hidden = ['created_at','updated_at'];
+
+    public function staff_time_slot() {
+        return $this->belongsTo(StaffTimeSlot::class, 'staff_time_slot_id')->withTrashed();
+    }
 
     public function announcement() {
         return $this->morphMany(Announcement::class, 'modal');

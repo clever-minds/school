@@ -68,7 +68,8 @@ class TeacherController extends Controller {
         } else {
             $extraFields = $this->formFields->defaultModel()->orderBy('rank')->get();
         }
-        return view('teacher.index',compact('allowances', 'deductions','extraFields'));
+        $staffTimeSlots = \App\Models\StaffTimeSlot::Owner()->where('status', 1)->get();
+        return view('teacher.index',compact('allowances', 'deductions','extraFields', 'staffTimeSlots'));
     }
 
     public function store(Request $request) {
@@ -170,10 +171,11 @@ class TeacherController extends Controller {
             }
 
             $staff = $this->staff->create([
-                'user_id'       => $user->id,
-                'qualification' => $request->qualification,
-                'salary'        => $request->salary,
-                'joining_date'   => date('Y-m-d',strtotime($request->joining_date))
+                'user_id'            => $user->id,
+                'qualification'      => $request->qualification,
+                'salary'             => $request->salary,
+                'joining_date'        => date('Y-m-d',strtotime($request->joining_date)),
+                'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
             ]);
 
             $allowance_data = array();
@@ -243,7 +245,7 @@ class TeacherController extends Controller {
         $order = request('order', 'DESC');
         $search = request('search');
         $showDeleted = request('show_deactive');
-        $sql = $this->user->builder()->role('Teacher')->with('staff','staff.staffSalary','extra_student_details.form_field')
+        $sql = $this->user->builder()->role('Teacher')->with('staff', 'staff.staff_time_slot', 'staff.staffSalary','extra_student_details.form_field')
             ->where(function ($query) use ($search) {
                 $query->when($search, function ($query) use ($search) {
                 $query->where('id', 'LIKE', "%$search%")
@@ -297,7 +299,9 @@ class TeacherController extends Controller {
             $tempRow = $row->toArray();
             $tempRow['no'] = $no++;
             $tempRow['dob_org'] = $row->getRawOriginal('dob');
-            $tempRow['joining_date_org'] = $row->staff->getRawOriginal('joining_date');
+            $tempRow['joining_date_org'] = $row->staff ? $row->staff->getRawOriginal('joining_date') : null;
+            $tempRow['staff_time_slot_id'] = $row->staff->staff_time_slot_id ?? null;
+            $tempRow['staff_time_slot_name'] = $row->staff && $row->staff->staff_time_slot ? $row->staff->staff_time_slot->name : '-';
             $tempRow['operate'] = BootstrapTableService::menuItem($operate);
             $rows[] = $tempRow;
         }
@@ -384,7 +388,12 @@ class TeacherController extends Controller {
             $this->extraFormFields->upsert($extraDetails, ['id'], ['data']);
 
             //Call store function of User Repository and get the User Data
-            $this->staff->update($user->staff->id, array('qualification' => $request->qualification, 'salary' => $request->salary,'joining_date'   => date('Y-m-d',strtotime($request->joining_date))));
+            $this->staff->update($user->staff->id, array(
+                'qualification'      => $request->qualification,
+                'salary'             => $request->salary,
+                'joining_date'        => date('Y-m-d',strtotime($request->joining_date)),
+                'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
+            ));
 
             DB::commit();
             ResponseService::successResponse('Data Updated Successfully');

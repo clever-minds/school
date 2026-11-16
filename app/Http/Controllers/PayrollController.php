@@ -332,7 +332,7 @@ class PayrollController extends Controller {
                 } elseif ($att->status == 4) {
                     $effectiveStatus = 4; // Explicit Absent
                 } elseif ($att->check_in && $att->check_out) {
-                    $effectiveStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($att->check_in, $att->check_out);
+                    $effectiveStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($att->check_in, $att->check_out, $att->user_id);
                 } elseif ($att->check_in && empty($att->check_out)) {
                     $effectiveStatus = 3; // Missing punch out counted as Half Day
                 }
@@ -806,14 +806,14 @@ class PayrollController extends Controller {
                 } elseif ($att->status == 4) {
                     $effectiveStatus = 4; // Explicit Absent
                 } elseif ($att->check_in && $att->check_out) {
-                    $effectiveStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($att->check_in, $att->check_out);
+                    $effectiveStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($att->check_in, $att->check_out, $att->user_id);
                 } elseif ($att->check_in && empty($att->check_out)) {
                     $effectiveStatus = 3; // Missing punch out -> Half Day
                 }
 
                 $attendance_map[$dateStr] = $effectiveStatus;
 
-                if ($effectiveStatus == 1) {
+                if ($effectiveStatus == 1 || $effectiveStatus == 2) {
                     $total_present += 1;
                 } elseif ($effectiveStatus == 3) {
                     $total_present += 0.5;

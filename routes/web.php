@@ -55,6 +55,7 @@ use App\Http\Controllers\ShiftController;
 use App\Http\Controllers\SliderController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffPerformanceController;
+use App\Http\Controllers\StaffTimeSlotController;
 use App\Http\Controllers\StreamController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
@@ -472,6 +473,12 @@ Route::post('/admin/impersonation-exit',
         Route::put("staff/{id}/change-status", [StaffController::class, 'restore'])->name('staff.restore');
         Route::delete("staff/{id}/deleted", [StaffController::class, 'trash'])->name('staff.trash');
         Route::post("staff/change-status-bulk", [StaffController::class, 'changeStatusBulk']);
+
+        Route::group(['prefix' => 'staff-time-slot'], static function () {
+            Route::put('restore/{id}', [StaffTimeSlotController::class, 'restore'])->name('staff-time-slot.restore');
+            Route::delete('trash/{id}', [StaffTimeSlotController::class, 'trash'])->name('staff-time-slot.trash');
+        });
+        Route::resource('staff-time-slot', StaffTimeSlotController::class);
 
         Route::group(['prefix' => 'staff-attendance'], static function () {
             Route::get('/', [StaffAttendanceController::class, 'index'])->name('staff-attendance.index');

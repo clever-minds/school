@@ -86,7 +86,7 @@ class StaffAttendanceController extends Controller
             $effectiveStatus = $row->status;
             if ($row->type !== 'Work From Home') {
                 if ($row->check_in && $row->check_out) {
-                    $effectiveStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($row->check_in, $row->check_out);
+                    $effectiveStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($row->check_in, $row->check_out, $row->user_id);
                 } elseif ($row->check_in && empty($row->check_out) && $row->date < Carbon::today()->toDateString()) {
                     $effectiveStatus = 3;
                 }
@@ -133,6 +133,9 @@ class StaffAttendanceController extends Controller
                     return ResponseService::errorResponse('Already checked in for today');
                 }
 
+                $slot = \App\Models\StaffAttendance::getUserTimeSlot($user->id);
+                $initialStatus = \App\Models\StaffAttendance::calculateCheckInStatus($currentTime, $slot);
+
                 $data = [
                     'user_id' => $user->id,
                     'school_id' => $user->school_id,
@@ -142,7 +145,7 @@ class StaffAttendanceController extends Controller
                     'longitude' => $request->longitude,
                     'check_in_location' => $request->address ?? null,
                     'check_in_ip' => $request->ip(),
-                    'status' => 1
+                    'status' => $initialStatus
                 ];
                 $this->staffAttendance->create($data);
                 return ResponseService::successResponse('Successfully Checked In');
@@ -157,7 +160,7 @@ class StaffAttendanceController extends Controller
 
                 $status = ($attendance->type === 'Work From Home') 
                     ? 1 
-                    : \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $currentTime);
+                    : \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $currentTime, $user->id);
 
                 $data = [
                     'check_out' => $currentTime,
@@ -204,6 +207,9 @@ class StaffAttendanceController extends Controller
 
             if (!$attendance) {
                 // Check In
+                $slot = \App\Models\StaffAttendance::getUserTimeSlot($userId);
+                $initialStatus = \App\Models\StaffAttendance::calculateCheckInStatus($currentTime, $slot);
+
                 $data = [
                     'user_id' => $userId,
                     'school_id' => $user->school_id,
@@ -214,7 +220,7 @@ class StaffAttendanceController extends Controller
                     'check_in_location' => $request->address ?? null,
                     'check_in_ip' => $request->ip(),
                     'scanned_by' => Auth::id(),
-                    'status' => 1
+                    'status' => $initialStatus
                 ];
                 $this->staffAttendance->create($data);
                 return ResponseService::successResponse("{$user->full_name} Successfully Checked In", $user);
@@ -226,7 +232,7 @@ class StaffAttendanceController extends Controller
 
                 $status = ($attendance->type === 'Work From Home') 
                     ? 1 
-                    : \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $currentTime);
+                    : \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $currentTime, $userId);
 
                 $data = [
                     'check_out' => $currentTime,
@@ -313,8 +319,8 @@ class StaffAttendanceController extends Controller
                         $staffAttendance["day_$day"] = 'L';
                     } else {
                         if ($attendance->check_in && $attendance->check_out) {
-                            $effStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $attendance->check_out);
-                            $staffAttendance["day_$day"] = $effStatus == 1 ? 'P' : ($effStatus == 3 ? 'H' : 'A');
+                            $effStatus = \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $attendance->check_out, $staffUser->id);
+                            $staffAttendance["day_$day"] = ($effStatus == 1 || $effStatus == 2) ? 'P' : ($effStatus == 3 ? 'H' : 'A');
                         } elseif ($attendance->check_in && empty($attendance->check_out)) {
                             // If check_out is missing on a completed date -> Half Day
                             if ($currentDate < Carbon::today()->toDateString()) {
@@ -323,7 +329,7 @@ class StaffAttendanceController extends Controller
                                 $staffAttendance["day_$day"] = $attendance->status == 3 ? 'H' : 'P';
                             }
                         } else {
-                            if ($attendance->status == 1) {
+                            if ($attendance->status == 1 || $attendance->status == 2) {
                                 $staffAttendance["day_$day"] = 'P';
                             } elseif ($attendance->status == 3) {
                                 $staffAttendance["day_$day"] = 'H';

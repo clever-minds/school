@@ -1497,6 +1497,9 @@ class StaffApiController extends Controller
 
             if (!$attendance) {
                 // Perform Check-In
+                $slot = \App\Models\StaffAttendance::getUserTimeSlot($user->id);
+                $initialStatus = \App\Models\StaffAttendance::calculateCheckInStatus($currentTime, $slot);
+
                 $data = [
                     'user_id' => $user->id,
                     'school_id' => $user->school_id,
@@ -1506,7 +1509,7 @@ class StaffApiController extends Controller
                     'longitude' => $request->longitude,
                     'check_in_location' => $request->address ?? null,
                     'check_in_ip' => $request->ip(),
-                    'status' => 1 // Present
+                    'status' => $initialStatus
                 ];
                 $this->staffAttendance->create($data);
                 return ResponseService::successResponse('Checked in successfully', ['type' => 'check_in']);
@@ -1518,7 +1521,7 @@ class StaffApiController extends Controller
 
             $status = ($attendance->type === 'Work From Home') 
                 ? 1 
-                : \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $currentTime);
+                : \App\Models\StaffAttendance::calculateStatusOnCheckOut($attendance->check_in, $currentTime, $user->id);
 
             // Perform Check-Out
             $data = [
