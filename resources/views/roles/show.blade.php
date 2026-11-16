@@ -27,6 +27,9 @@
 
                             @php
                                 $groupedPermissions = $rolePermissions->groupBy(function ($item) {
+                                    if (str_starts_with($item->name, 'staff-time-slot-')) {
+                                        return 'staff_time_slot';
+                                    }
                                     return explode('-', $item->name)[0];
                                 });
                             @endphp
@@ -36,7 +39,7 @@
                                     <div class="mb-3">
                                         <label class="">
                                             <i class="fa fa-arrow-right"></i>
-                                            <strong>{{ ucfirst($group) }}</strong>
+                                            <strong>{{ ucwords(str_replace(['_', '-'], ' ', $group)) }}</strong>
                                         </label>
                                     </div>
 

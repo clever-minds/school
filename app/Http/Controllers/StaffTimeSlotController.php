@@ -15,13 +15,13 @@ class StaffTimeSlotController extends Controller
 {
     public function index()
     {
-        ResponseService::noAnyPermissionThenRedirect(['staff-list', 'staff-create', 'staff-edit']);
+        ResponseService::noPermissionThenRedirect('staff-time-slot-list');
         return view('staff_time_slot.index');
     }
 
     public function store(Request $request)
     {
-        ResponseService::noAnyPermissionThenSendJson(['staff-create', 'staff-edit']);
+        ResponseService::noPermissionThenSendJson('staff-time-slot-create');
 
         $validator = Validator::make($request->all(), [
             'name'               => 'required|string|max:255',
@@ -69,7 +69,7 @@ class StaffTimeSlotController extends Controller
 
     public function show(Request $request)
     {
-        ResponseService::noAnyPermissionThenSendJson(['staff-list', 'staff-create', 'staff-edit']);
+        ResponseService::noPermissionThenSendJson('staff-time-slot-list');
 
         $offset = $request->input('offset', 0);
         $limit = $request->input('limit', 10);
@@ -96,14 +96,23 @@ class StaffTimeSlotController extends Controller
 
         $rows = [];
         $no = $offset + 1;
+        $canEdit = Auth::user()->can('staff-time-slot-edit');
+        $canDelete = Auth::user()->can('staff-time-slot-delete');
 
         foreach ($res as $row) {
+            $operate = '';
             if ($request->show_deleted) {
-                $operate = BootstrapTableService::restoreButton(route('staff-time-slot.restore', $row->id));
-                $operate .= BootstrapTableService::trashButton(route('staff-time-slot.trash', $row->id));
+                if ($canDelete) {
+                    $operate .= BootstrapTableService::restoreButton(route('staff-time-slot.restore', $row->id));
+                    $operate .= BootstrapTableService::trashButton(route('staff-time-slot.trash', $row->id));
+                }
             } else {
-                $operate = BootstrapTableService::editButton(route('staff-time-slot.update', $row->id));
-                $operate .= BootstrapTableService::deleteButton(route('staff-time-slot.destroy', $row->id));
+                if ($canEdit) {
+                    $operate .= BootstrapTableService::editButton(route('staff-time-slot.update', $row->id));
+                }
+                if ($canDelete) {
+                    $operate .= BootstrapTableService::deleteButton(route('staff-time-slot.destroy', $row->id));
+                }
             }
 
             $tempRow = $row->toArray();
@@ -129,7 +138,7 @@ class StaffTimeSlotController extends Controller
 
     public function update(Request $request, $id)
     {
-        ResponseService::noAnyPermissionThenSendJson(['staff-edit']);
+        ResponseService::noPermissionThenSendJson('staff-time-slot-edit');
 
         $validator = Validator::make($request->all(), [
             'name'               => 'required|string|max:255',
@@ -172,7 +181,7 @@ class StaffTimeSlotController extends Controller
 
     public function destroy($id)
     {
-        ResponseService::noAnyPermissionThenSendJson(['staff-delete']);
+        ResponseService::noPermissionThenSendJson('staff-time-slot-delete');
         try {
             $slot = StaffTimeSlot::Owner()->findOrFail($id);
             $slot->delete();
@@ -185,7 +194,7 @@ class StaffTimeSlotController extends Controller
 
     public function restore($id)
     {
-        ResponseService::noAnyPermissionThenSendJson(['staff-delete']);
+        ResponseService::noPermissionThenSendJson('staff-time-slot-delete');
         try {
             $slot = StaffTimeSlot::onlyTrashed()->Owner()->findOrFail($id);
             $slot->restore();
@@ -198,7 +207,7 @@ class StaffTimeSlotController extends Controller
 
     public function trash($id)
     {
-        ResponseService::noAnyPermissionThenSendJson(['staff-delete']);
+        ResponseService::noPermissionThenSendJson('staff-time-slot-delete');
         try {
             $slot = StaffTimeSlot::onlyTrashed()->Owner()->findOrFail($id);
             $slot->forceDelete();

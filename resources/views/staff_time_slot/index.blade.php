@@ -12,6 +12,7 @@
             </h3>
         </div>
         <div class="row">
+            @can('staff-time-slot-create')
             <div class="col-12 col-sm-12 col-md-5 grid-margin">
                 <div class="card">
                     <div class="card-body">
@@ -59,8 +60,9 @@
                     </div>
                 </div>
             </div>
+            @endcan
 
-            <div class="col-12 col-sm-12 col-md-7 grid-margin">
+            <div class="col-12 col-sm-12 {{ Auth::user()->can('staff-time-slot-create') ? 'col-md-7' : 'col-md-12' }} grid-margin">
                 <div class="card">
                     <div class="card-body">
                         <h4 class="card-title">
@@ -95,6 +97,7 @@
                 </div>
             </div>
 
+            @can('staff-time-slot-edit')
             <!-- Edit Modal -->
             <div class="modal fade" id="editModal" tabindex="-1" role="dialog" aria-labelledby="editModalLabel" aria-hidden="true">
                 <div class="modal-dialog" role="document">
@@ -149,6 +152,7 @@
                     </div>
                 </div>
             </div>
+            @endcan
         </div>
     </div>
 @endsection

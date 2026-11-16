@@ -40,6 +40,9 @@
                                     <div class="row mt-4">
                                         @php
                                             $groupedPermissions = $permission->groupBy(function ($item) {
+                                                if (str_starts_with($item->name, 'staff-time-slot-')) {
+                                                    return 'staff_time_slot';
+                                                }
                                                 return explode('-', $item->name)[0];
                                             });
                                         @endphp
@@ -48,15 +51,13 @@
                                             <div class="col-sm-12 col-md-12 mb-4">
                                                 <div class="form-check">
                                                     <label class="form-check-label" for="checkbox-{{ $group }}">
-                                                        <strong>{{ ucfirst($group) }}</strong>
+                                                        <strong>{{ ucwords(str_replace(['_', '-'], ' ', $group)) }}</strong>
                                                     <input 
                                                         type="checkbox" 
                                                         class="form-check-input parent-checkbox" 
                                                         id="checkbox-{{ $group }}" 
                                                         data-group="{{ $group }}" 
                                                         onchange="togglePermissions(this)">
-                                                   
-                                                        
                                                     </label>
                                                 </div>
                                 

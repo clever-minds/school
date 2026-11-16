@@ -204,11 +204,13 @@
                                 <span class="menu-title">{{ __('manage_teacher') }}</span>
                             </a>
                         </li>
+                        @canany(['staff-time-slot-list', 'staff-time-slot-create', 'staff-time-slot-edit', 'staff-time-slot-delete'])
                         <li class="nav-item">
                             <a href="{{ route('staff-time-slot.index') }}" class="nav-link">
                                 <span class="menu-title">{{ __('Teacher Time Slots') }}</span>
                             </a>
                         </li>
+                        @endcanany
                         <li class="nav-item">
                             <a href="{{ route('teachers.create-bulk-upload') }}" class="nav-link">
                                 <span class="menu-title">{{ __('bulk upload') }}</span>
@@ -1022,9 +1024,11 @@
                                 <li class="nav-item">
                                     <a href="{{ route('staff.index') }}" class="nav-link" data-name="{{ Auth::user()->getRoleNames()[0] }}" data-access="@hasFeatureAccess('Staff Management')">{{ __('staff') }}</a>
                                 </li>
+                            @canany(['staff-time-slot-list', 'staff-time-slot-create', 'staff-time-slot-edit', 'staff-time-slot-delete'])
                                 <li class="nav-item">
                                     <a href="{{ route('staff-time-slot.index') }}" class="nav-link" data-name="{{ Auth::user()->getRoleNames()[0] }}" data-access="@hasFeatureAccess('Staff Management')">{{ __('Staff Time Slots') }}</a>
                                 </li>
+                            @endcanany
                             @endcanany
                             @canany(['staff-list', 'staff-create', 'staff-edit', 'staff-delete'])
                                 <li class="nav-item">
