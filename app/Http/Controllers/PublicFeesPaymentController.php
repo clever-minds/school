@@ -617,7 +617,6 @@ class PublicFeesPaymentController extends Controller
 
             $compulsoryFee = CompulsoryFee::create([
                 'student_id' => $studentUser->id,
-                'class_id' => $class_id,
                 'payment_transaction_id' => $paymentTransaction->id,
                 'type' => $isFullyPaid ? 'Full Payment' : 'Partial Payment',
                 'mode' => 'Online',
@@ -626,8 +625,7 @@ class PublicFeesPaymentController extends Controller
                 'fees_paid_id' => $feesPaid->id,
                 'status' => 'Success',
                 'date' => date('Y-m-d'),
-                'school_id' => $school->id,
-                'session_year_id' => $sessionYear->id ?? null
+                'school_id' => $school->id
             ]);
 
             DB::commit();
