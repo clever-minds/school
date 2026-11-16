@@ -789,8 +789,8 @@ window.teacherEvents = {
         $('#edit-teacher-image-tag').attr('src', row.image);
         $('#edit_salary').val(row.staff.salary);
         $('#edit_joining_date').val(moment(row.joining_date_org, 'YYYY-MM-DD').format('DD-MM-YYYY'));
-        $('#edit_staff_time_slot_id').val(row.staff_time_slot_id || (row.staff ? row.staff.staff_time_slot_id : '') || '');
-        $('#edit_staff_time_slot_id').val(row.staff_time_slot_id || (row.staff ? row.staff.staff_time_slot_id : '') || '');
+        let teacherSlotId = row.staff_time_slot_id || (row.staff ? row.staff.staff_time_slot_id : '') || '';
+        $('#edit_staff_time_slot_id').val(teacherSlotId).trigger('change');
 
         // two factor verification
         if (row.two_factor_enabled == 1) {
@@ -1480,7 +1480,8 @@ window.staffEvents = {
         $('.edit-dob').val(moment(row.dob_org, 'YYYY-MM-DD').format('DD-MM-YYYY'));
 
         $('#edit_joining_date').val(moment(row.joining_date_org, 'YYYY-MM-DD').format('DD-MM-YYYY'));
-        $('#edit_staff_time_slot_id').val(row.staff_time_slot_id || (row.staff ? row.staff.staff_time_slot_id : '') || '');
+        let staffSlotId = row.staff_time_slot_id || (row.staff ? row.staff.staff_time_slot_id : '') || '';
+        $('#edit_staff_time_slot_id').val(staffSlotId).trigger('change');
 
         if (row.two_factor_enabled == 1) {
             $('#two_factor_verification').prop('checked', true);

@@ -10,6 +10,7 @@ return new class extends Migration {
      */
     public function up(): void
     {
+        $conn = $this->getConnection() ?: config('database.default');
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         $permissions = [
@@ -20,7 +21,7 @@ return new class extends Migration {
         ];
 
         foreach ($permissions as $name) {
-            DB::table('permissions')->insertOrIgnore([
+            DB::connection($conn)->table('permissions')->insertOrIgnore([
                 'name' => $name,
                 'guard_name' => 'web',
                 'created_at' => now(),
@@ -28,18 +29,18 @@ return new class extends Migration {
             ]);
         }
 
-        $tenantPermMap = DB::table('permissions')
+        $tenantPermMap = DB::connection($conn)->table('permissions')
             ->whereIn('name', $permissions)
             ->pluck('id')
             ->toArray();
 
-        $adminRoleId = DB::table('roles')->where('name', 'School Admin')->value('id');
+        $adminRoleId = DB::connection($conn)->table('roles')->where('name', 'School Admin')->value('id');
         if ($adminRoleId && !empty($tenantPermMap)) {
             $rows = [];
             foreach ($tenantPermMap as $permId) {
                 $rows[] = ['permission_id' => $permId, 'role_id' => $adminRoleId];
             }
-            DB::table('role_has_permissions')->insertOrIgnore($rows);
+            DB::connection($conn)->table('role_has_permissions')->insertOrIgnore($rows);
         }
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
@@ -50,6 +51,7 @@ return new class extends Migration {
      */
     public function down(): void
     {
+        $conn = $this->getConnection() ?: config('database.default');
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         $permissions = [
@@ -59,20 +61,20 @@ return new class extends Migration {
             'staff-time-slot-delete',
         ];
 
-        $tenantPermMap = DB::table('permissions')
+        $tenantPermMap = DB::connection($conn)->table('permissions')
             ->whereIn('name', $permissions)
             ->pluck('id')
             ->toArray();
 
-        $adminRoleId = DB::table('roles')->where('name', 'School Admin')->value('id');
+        $adminRoleId = DB::connection($conn)->table('roles')->where('name', 'School Admin')->value('id');
         if ($adminRoleId && !empty($tenantPermMap)) {
-            DB::table('role_has_permissions')
+            DB::connection($conn)->table('role_has_permissions')
                 ->where('role_id', $adminRoleId)
                 ->whereIn('permission_id', $tenantPermMap)
                 ->delete();
         }
 
-        DB::table('permissions')->whereIn('name', $permissions)->delete();
+        DB::connection($conn)->table('permissions')->whereIn('name', $permissions)->delete();
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }

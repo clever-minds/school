@@ -10,8 +10,10 @@ return new class extends Migration {
      */
     public function up(): void
     {
-        if (!Schema::hasTable('staff_time_slots')) {
-            Schema::create('staff_time_slots', static function (Blueprint $table) {
+        $schema = Schema::connection($this->getConnection());
+
+        if (!$schema->hasTable('staff_time_slots')) {
+            $schema->create('staff_time_slots', static function (Blueprint $table) {
                 $table->id();
                 $table->string('name');
                 $table->time('start_time');
@@ -26,8 +28,8 @@ return new class extends Migration {
             });
         }
 
-        if (Schema::hasTable('staffs') && !Schema::hasColumn('staffs', 'staff_time_slot_id')) {
-            Schema::table('staffs', static function (Blueprint $table) {
+        if ($schema->hasTable('staffs') && !$schema->hasColumn('staffs', 'staff_time_slot_id')) {
+            $schema->table('staffs', static function (Blueprint $table) {
                 $table->foreignId('staff_time_slot_id')
                     ->nullable()
                     ->after('salary')
@@ -43,13 +45,15 @@ return new class extends Migration {
      */
     public function down(): void
     {
-        if (Schema::hasTable('staffs') && Schema::hasColumn('staffs', 'staff_time_slot_id')) {
-            Schema::table('staffs', static function (Blueprint $table) {
+        $schema = Schema::connection($this->getConnection());
+
+        if ($schema->hasTable('staffs') && $schema->hasColumn('staffs', 'staff_time_slot_id')) {
+            $schema->table('staffs', static function (Blueprint $table) {
                 $table->dropForeign(['staff_time_slot_id']);
                 $table->dropColumn('staff_time_slot_id');
             });
         }
 
-        Schema::dropIfExists('staff_time_slots');
+        $schema->dropIfExists('staff_time_slots');
     }
 };

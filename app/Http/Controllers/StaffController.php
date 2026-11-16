@@ -223,7 +223,7 @@ class StaffController extends Controller {
                     'session_year_id'      => $request->session_year_id,
                     'join_session_year_id' => $request->session_year_id,
                     'leave_session_year_id'=> null,
-                    'staff_time_slot_id'   => $request->staff_time_slot_id ?? null,
+                    'staff_time_slot_id'   => $request->filled('staff_time_slot_id') ? $request->staff_time_slot_id : null,
                 ]); 
             } else {
                 $staff = $this->staff->create([
@@ -231,7 +231,7 @@ class StaffController extends Controller {
                     'qualification'      => null,
                     'salary'             => $request->salary ?? 0,
                     'joining_date'       => date('Y-m-d',strtotime($request->joining_date)),
-                    'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
+                    'staff_time_slot_id' => $request->filled('staff_time_slot_id') ? $request->staff_time_slot_id : null,
                 ]);
             }
 
@@ -488,11 +488,16 @@ class StaffController extends Controller {
                 $user->removeRole($oldRole[0]);
                 $user->assignRole($newRole);
             }
-            $this->staff->update($user->staff->id, [
+            $staffData = [
                 'salary'             => $request->salary,
-                'joining_date'       => date('Y-m-d',strtotime($request->joining_date)),
-                'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
-            ]);
+                'joining_date'       => date('Y-m-d', strtotime($request->joining_date)),
+                'staff_time_slot_id' => $request->filled('staff_time_slot_id') ? $request->staff_time_slot_id : null,
+            ];
+            if ($user->staff) {
+                $this->staff->update($user->staff->id, $staffData);
+            } else {
+                $this->staff->create(array_merge($staffData, ['user_id' => $user->id]));
+            }
 
             if ($user->school_id) {
                 $leave_permission = [

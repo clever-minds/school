@@ -45,7 +45,7 @@
 <script src="{{ asset('/assets/js/custom/function.js') }}"></script>
 <script src="{{ asset('/assets/js/custom/common.js') }}?v={{ time() }}"></script>
 <script src="{{ asset('/assets/js/custom/custom.js') }}?v={{ time() }}"></script>
-<script src="{{ asset('/assets/js/custom/bootstrap-table/actionEvents.js') }}"></script>
+<script src="{{ asset('/assets/js/custom/bootstrap-table/actionEvents.js') }}?v={{ time() }}"></script>
 <script src="{{ asset('/assets/js/custom/bootstrap-table/formatter.js') }}?v={{ time() }}"></script>
 <script src="{{ asset('/assets/js/custom/bootstrap-table/queryParams.js') }}?v={{ time() }}"></script>
 

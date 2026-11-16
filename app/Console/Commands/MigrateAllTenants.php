@@ -37,6 +37,7 @@ class MigrateAllTenants extends Command
             // 🔁 Refresh connection
             DB::purge('tenant');
             DB::reconnect('tenant');
+            DB::setDefaultConnection('tenant');
 
             // 🧩 Test connection
             try {
@@ -112,6 +113,9 @@ class MigrateAllTenants extends Command
 
             $this->info("✅ Migration done for {$tenant->name}");
         }
+
+        DB::purge('tenant');
+        DB::setDefaultConnection(config('database.default'));
 
         $this->info('🎉 All tenant migrations completed successfully!');
     }

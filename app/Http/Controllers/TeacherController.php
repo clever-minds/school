@@ -174,8 +174,8 @@ class TeacherController extends Controller {
                 'user_id'            => $user->id,
                 'qualification'      => $request->qualification,
                 'salary'             => $request->salary,
-                'joining_date'        => date('Y-m-d',strtotime($request->joining_date)),
-                'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
+                'joining_date'       => date('Y-m-d',strtotime($request->joining_date)),
+                'staff_time_slot_id' => $request->filled('staff_time_slot_id') ? $request->staff_time_slot_id : null,
             ]);
 
             $allowance_data = array();
@@ -387,13 +387,18 @@ class TeacherController extends Controller {
             }
             $this->extraFormFields->upsert($extraDetails, ['id'], ['data']);
 
-            //Call store function of User Repository and get the User Data
-            $this->staff->update($user->staff->id, array(
+            // Update or create staff details
+            $staffData = [
                 'qualification'      => $request->qualification,
                 'salary'             => $request->salary,
-                'joining_date'        => date('Y-m-d',strtotime($request->joining_date)),
-                'staff_time_slot_id' => $request->staff_time_slot_id ?? null,
-            ));
+                'joining_date'       => date('Y-m-d', strtotime($request->joining_date)),
+                'staff_time_slot_id' => $request->filled('staff_time_slot_id') ? $request->staff_time_slot_id : null,
+            ];
+            if ($user->staff) {
+                $this->staff->update($user->staff->id, $staffData);
+            } else {
+                $this->staff->create(array_merge($staffData, ['user_id' => $user->id]));
+            }
 
             DB::commit();
             ResponseService::successResponse('Data Updated Successfully');
