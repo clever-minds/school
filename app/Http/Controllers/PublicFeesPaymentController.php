@@ -625,7 +625,7 @@ class PublicFeesPaymentController extends Controller
                 'fees_paid_id' => $feesPaid->id,
                 'status' => 'Success',
                 'date' => date('Y-m-d'),
-                'school_id' => $school->id
+                'school_id' => $school->id,
             ]);
 
             DB::commit();
