@@ -1,8 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
+use Illuminate\Support\Facades\DB;
 use Spatie\Permission\PermissionRegistrar;
 
 return new class extends Migration {
@@ -21,13 +20,26 @@ return new class extends Migration {
         ];
 
         foreach ($permissions as $name) {
-            Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
+            DB::table('permissions')->insertOrIgnore([
+                'name' => $name,
+                'guard_name' => 'web',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
 
-        // Assign to School Admin in tenant database
-        $role = Role::where('name', 'School Admin')->first();
-        if ($role) {
-            $role->givePermissionTo($permissions);
+        $tenantPermMap = DB::table('permissions')
+            ->whereIn('name', $permissions)
+            ->pluck('id')
+            ->toArray();
+
+        $adminRoleId = DB::table('roles')->where('name', 'School Admin')->value('id');
+        if ($adminRoleId && !empty($tenantPermMap)) {
+            $rows = [];
+            foreach ($tenantPermMap as $permId) {
+                $rows[] = ['permission_id' => $permId, 'role_id' => $adminRoleId];
+            }
+            DB::table('role_has_permissions')->insertOrIgnore($rows);
         }
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
@@ -47,12 +59,20 @@ return new class extends Migration {
             'staff-time-slot-delete',
         ];
 
-        $role = Role::where('name', 'School Admin')->first();
-        if ($role) {
-            $role->revokePermissionTo($permissions);
+        $tenantPermMap = DB::table('permissions')
+            ->whereIn('name', $permissions)
+            ->pluck('id')
+            ->toArray();
+
+        $adminRoleId = DB::table('roles')->where('name', 'School Admin')->value('id');
+        if ($adminRoleId && !empty($tenantPermMap)) {
+            DB::table('role_has_permissions')
+                ->where('role_id', $adminRoleId)
+                ->whereIn('permission_id', $tenantPermMap)
+                ->delete();
         }
 
-        Permission::whereIn('name', $permissions)->delete();
+        DB::table('permissions')->whereIn('name', $permissions)->delete();
 
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }
