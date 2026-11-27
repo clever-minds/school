@@ -16,8 +16,9 @@ use Throwable;
 
 class MorningRoutineChecklistController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request = null)
     {
+        $request = $request ?? request();
         ResponseService::noAnyPermissionThenRedirect(['morning-routine-checklist-list']);
 
         if ($request->wantsJson() || $request->ajax() || $request->has('offset')) {
