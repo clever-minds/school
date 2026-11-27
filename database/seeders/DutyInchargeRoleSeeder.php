@@ -2,12 +2,9 @@
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use Throwable;
 
@@ -23,10 +20,11 @@ class DutyInchargeRoleSeeder extends Seeder
         'morning-routine-checklist-delete',
     ];
 
+    private string $roleName  = 'Duty Incharge';
+    private string $dutyEmail = 'duty.incharge@lcis.in';
+
     /**
      * Run the database seeds.
-     * Creates "Duty Incharge" role with morning-routine-checklist permissions
-     * in EVERY tenant (school) database, and seeds one user per school.
      */
     public function run(): void
     {
@@ -37,55 +35,31 @@ class DutyInchargeRoleSeeder extends Seeder
         $this->command->info('');
 
         // ─────────────────────────────────────────────────────────────
-        // STEP 1 : Main database (mysql) – role + permissions
+        // STEP 1 : Main database (mysql)
         // ─────────────────────────────────────────────────────────────
         DB::setDefaultConnection('mysql');
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
         $this->command->info('📦 [Main DB] Creating permissions & role...');
-
-        foreach ($this->permissions as $perm) {
-            Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
-        }
-
-        $mainRole = Role::firstOrCreate(['name' => 'Duty Incharge', 'guard_name' => 'web']);
-
-        $mainPermIds = DB::connection('mysql')
-            ->table('permissions')
-            ->whereIn('name', $this->permissions)
-            ->pluck('id', 'name')
-            ->toArray();
-
-        $rows = [];
-        foreach ($mainPermIds as $permId) {
-            $rows[] = ['permission_id' => $permId, 'role_id' => $mainRole->id];
-        }
-        if (!empty($rows)) {
-            DB::connection('mysql')->table('role_has_permissions')->insertOrIgnore($rows);
-        }
-
-        app()[PermissionRegistrar::class]->forgetCachedPermissions();
-        $this->command->info("✅ [Main DB] 'Duty Incharge' role created & permissions assigned.");
+        $this->seedOnConnection('mysql');
+        $this->command->info("✅ [Main DB] Done.");
 
         // ─────────────────────────────────────────────────────────────
-        // STEP 2 : Loop through every tenant school
+        // STEP 2 : All tenant databases
         // ─────────────────────────────────────────────────────────────
         $schools = DB::connection('mysql')->table('schools')->get();
 
         if ($schools->isEmpty()) {
-            $this->command->warn('⚠️  No schools found in main database. Skipping tenant seeding.');
+            $this->command->warn('⚠️  No schools found. Skipping tenant seeding.');
             return;
         }
-
-        // Fixed email for the Duty Incharge user across all tenants
-        $dutyEmail = 'duty.incharge@lcis.in';
 
         foreach ($schools as $school) {
             $schoolName = $school->name ?? "School #{$school->id}";
             $tenantDb   = $school->database_name ?? $school->database ?? $school->db_name ?? null;
 
             if (empty($tenantDb)) {
-                $this->command->warn("⚠️  Skipping {$schoolName}: no database_name found.");
+                $this->command->warn("⚠️  Skipping {$schoolName}: no database_name.");
                 continue;
             }
 
@@ -93,98 +67,30 @@ class DutyInchargeRoleSeeder extends Seeder
             $this->command->info("🏫 Processing: {$schoolName} [{$tenantDb}]");
 
             try {
-                // Check if the tenant database actually exists in MySQL
-                $dbExists = DB::connection('mysql')
+                // Check DB exists
+                $exists = DB::connection('mysql')
                     ->select("SELECT SCHEMA_NAME FROM information_schema.SCHEMATA WHERE SCHEMA_NAME = ?", [$tenantDb]);
 
-                if (empty($dbExists)) {
-                    $this->command->warn("   ⚠️  Database '{$tenantDb}' does not exist. Skipping.");
+                if (empty($exists)) {
+                    $this->command->warn("   ⚠️  DB '{$tenantDb}' does not exist. Skipping.");
                     continue;
                 }
 
-                // Switch to tenant DB
+                // Switch to tenant
                 config(['database.connections.school.database' => $tenantDb]);
                 DB::purge('school');
                 DB::reconnect('school');
                 DB::setDefaultConnection('school');
                 app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
-                // 2a. Create permissions in tenant DB
-                foreach ($this->permissions as $perm) {
-                    Permission::firstOrCreate(['name' => $perm, 'guard_name' => 'web']);
-                }
-
-                // 2b. Create / get "Duty Incharge" role in tenant DB
-                $role = Role::firstOrCreate(['name' => 'Duty Incharge', 'guard_name' => 'web']);
-
-                // 2c. Fetch real tenant permission IDs (avoid FK mismatches)
-                $tenantPermIds = DB::connection('school')
-                    ->table('permissions')
-                    ->whereIn('name', $this->permissions)
-                    ->pluck('id', 'name')
-                    ->toArray();
-
-                $rows = [];
-                foreach ($tenantPermIds as $permId) {
-                    $rows[] = ['permission_id' => $permId, 'role_id' => $role->id];
-                }
-                if (!empty($rows)) {
-                    DB::connection('school')->table('role_has_permissions')->insertOrIgnore($rows);
-                }
-
-                app()[PermissionRegistrar::class]->forgetCachedPermissions();
-                $this->command->info("   ✅ 'Duty Incharge' role ready with " . count($tenantPermIds) . " permissions.");
-
-                // 2d. Get the correct school_id from the tenant's OWN schools table
-                //     (tenant DB foreign key references its own schools table, not main DB)
-                $tenantSchoolId = DB::connection('school')->table('schools')->value('id');
-
-                if (!$tenantSchoolId) {
-                    $this->command->warn("   ⚠️  Could not find school record in tenant DB. Skipping user creation.");
-                    continue;
-                }
-
-                // 2e. Create Duty Incharge user (idempotent — single email across all tenants)
-                $existingUser = User::where('email', $dutyEmail)->first();
-
-                if ($existingUser) {
-                    $this->command->info("   ℹ️  User already exists: {$dutyEmail}");
-                    if (!$existingUser->hasRole('Duty Incharge')) {
-                        $existingUser->assignRole($role);
-                        $this->command->info("      ↳ Role assigned.");
-                    }
-                } else {
-                    $user = User::create([
-                        'first_name'        => 'Duty',
-                        'last_name'         => 'Incharge',
-                        'email'             => $dutyEmail,
-                        'password'          => Hash::make('duty@123'),
-                        'mobile'            => '9000000000',
-                        'gender'            => 'male',
-                        'current_address'   => 'School Campus',
-                        'permanent_address' => 'School Campus',
-                        'school_id'         => $tenantSchoolId,
-                        'status'            => 1,
-                    ]);
-
-                    app()[PermissionRegistrar::class]->forgetCachedPermissions();
-                    $user->assignRole($role);
-
-                    $this->command->info("   ✅ User created:");
-                    $this->command->line("      📧 Email    : {$dutyEmail}");
-                    $this->command->line("      🔑 Password : duty@123");
-                    $this->command->line("      👤 Role     : Duty Incharge");
-                    $this->command->line("      🏫 School ID: {$tenantSchoolId}");
-                }
-
-                app()[PermissionRegistrar::class]->forgetCachedPermissions();
+                $this->seedOnConnection('school');
 
             } catch (Throwable $e) {
                 $this->command->error("   ❌ Failed for {$schoolName}: " . $e->getMessage());
             }
         }
 
-        // Reset to main DB
+        // Reset
         DB::setDefaultConnection('mysql');
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
 
@@ -198,8 +104,121 @@ class DutyInchargeRoleSeeder extends Seeder
             $this->command->line("  • {$p}");
         }
         $this->command->info('');
-        $this->command->warn('⚠️  Note: "morning-routine-checklist-review" is NOT given to Duty Incharge');
-        $this->command->warn('   (review is for Principal/School Admin only)');
+        $this->command->warn('⚠️  "morning-routine-checklist-review" is NOT given (Principal/Admin only)');
         $this->command->info('');
+    }
+
+    /**
+     * Seed role, permissions, user and role-assignment on a given DB connection.
+     */
+    private function seedOnConnection(string $conn): void
+    {
+        // ── 1. Permissions ───────────────────────────────────────────
+        foreach ($this->permissions as $perm) {
+            $exists = DB::connection($conn)->table('permissions')
+                ->where('name', $perm)->where('guard_name', 'web')->exists();
+            if (!$exists) {
+                DB::connection($conn)->table('permissions')->insert([
+                    'name'       => $perm,
+                    'guard_name' => 'web',
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            }
+        }
+
+        // ── 2. Role ──────────────────────────────────────────────────
+        $roleExists = DB::connection($conn)->table('roles')
+            ->where('name', $this->roleName)->where('guard_name', 'web')->exists();
+
+        if (!$roleExists) {
+            DB::connection($conn)->table('roles')->insert([
+                'name'       => $this->roleName,
+                'guard_name' => 'web',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            $this->command->info("   ✅ Role '{$this->roleName}' created.");
+        } else {
+            $this->command->info("   ℹ️  Role '{$this->roleName}' already exists.");
+        }
+
+        $roleId = DB::connection($conn)->table('roles')
+            ->where('name', $this->roleName)->where('guard_name', 'web')->value('id');
+
+        // ── 3. Assign permissions to role ────────────────────────────
+        $permIds = DB::connection($conn)->table('permissions')
+            ->whereIn('name', $this->permissions)
+            ->where('guard_name', 'web')
+            ->pluck('id');
+
+        foreach ($permIds as $permId) {
+            DB::connection($conn)->table('role_has_permissions')->insertOrIgnore([
+                'permission_id' => $permId,
+                'role_id'       => $roleId,
+            ]);
+        }
+        $this->command->info("   ✅ " . $permIds->count() . " permissions assigned to role.");
+
+        // ── 4. User (skip on main DB — no school context) ────────────
+        if ($conn === 'mysql') {
+            return;
+        }
+
+        // Get school_id from tenant's own schools table
+        $tenantSchoolId = DB::connection($conn)->table('schools')->value('id');
+
+        if (!$tenantSchoolId) {
+            $this->command->warn("   ⚠️  No school record in tenant DB. Skipping user creation.");
+            return;
+        }
+
+        // Check if user already exists
+        $userId = DB::connection($conn)->table('users')
+            ->where('email', $this->dutyEmail)->value('id');
+
+        if (!$userId) {
+            $userId = DB::connection($conn)->table('users')->insertGetId([
+                'first_name'        => 'Duty',
+                'last_name'         => 'Incharge',
+                'email'             => $this->dutyEmail,
+                'password'          => Hash::make('duty@123'),
+                'mobile'            => '9000000000',
+                'gender'            => 'male',
+                'current_address'   => 'School Campus',
+                'permanent_address' => 'School Campus',
+                'school_id'         => $tenantSchoolId,
+                'status'            => 1,
+                'created_at'        => now(),
+                'updated_at'        => now(),
+            ]);
+
+            $this->command->info("   ✅ User created:");
+            $this->command->line("      📧 Email    : {$this->dutyEmail}");
+            $this->command->line("      🔑 Password : duty@123");
+            $this->command->line("      🏫 School ID: {$tenantSchoolId}");
+        } else {
+            $this->command->info("   ℹ️  User '{$this->dutyEmail}' already exists (ID: {$userId}).");
+        }
+
+        // ── 5. Assign role to user (model_has_roles) ─────────────────
+        $alreadyAssigned = DB::connection($conn)->table('model_has_roles')
+            ->where('role_id', $roleId)
+            ->where('model_id', $userId)
+            ->where('model_type', 'App\\Models\\User')
+            ->exists();
+
+        if (!$alreadyAssigned) {
+            DB::connection($conn)->table('model_has_roles')->insert([
+                'role_id'    => $roleId,
+                'model_type' => 'App\\Models\\User',
+                'model_id'   => $userId,
+            ]);
+            $this->command->info("   ✅ Role '{$this->roleName}' assigned to user.");
+        } else {
+            $this->command->info("   ℹ️  Role already assigned to user.");
+        }
+
+        app()[PermissionRegistrar::class]->forgetCachedPermissions();
     }
 }
