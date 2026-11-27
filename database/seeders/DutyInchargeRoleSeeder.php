@@ -128,13 +128,18 @@ class DutyInchargeRoleSeeder extends Seeder
         }
 
         // ── 2. Role ──────────────────────────────────────────────────
+        // Note: school_id is added AFTER user section where tenantSchoolId is fetched.
+        // For main DB (mysql), school_id stays NULL (super-admin context).
         $roleExists = DB::connection($conn)->table('roles')
             ->where('name', $this->roleName)->where('guard_name', 'web')->exists();
 
         if (!$roleExists) {
+            // school_id will be updated below after tenantSchoolId is fetched
             DB::connection($conn)->table('roles')->insert([
                 'name'       => $this->roleName,
                 'guard_name' => 'web',
+                'school_id'  => null, // will be updated in step 4b for tenant DBs
+                'custom_role'=> 0,
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -172,6 +177,14 @@ class DutyInchargeRoleSeeder extends Seeder
             $this->command->warn("   ⚠️  No school record in tenant DB. Skipping user creation.");
             return;
         }
+
+        // ── 4b. Ensure role has school_id set (fix older records) ────
+        DB::connection($conn)->table('roles')
+            ->where('name', $this->roleName)
+            ->where('guard_name', 'web')
+            ->whereNull('school_id')
+            ->update(['school_id' => $tenantSchoolId]);
+        $this->command->info("   ✅ school_id set on role.");
 
         // ── 4a. Cleanup old demo users (duty.incharge@school*.demo) ──
         $oldUsers = DB::connection($conn)->table('users')

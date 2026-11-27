@@ -15,9 +15,9 @@ class Role extends BaseRole {
         static::addGlobalScope('school', static function (Builder $builder) {
             if (Auth::check()) {
                 if (empty(Auth::user()->school_id) || Auth::user()->hasRole('Super Admin')) {
-                    $builder->where('school_id');
-                }
-                if (!empty(Auth::user()->school_id) || Auth::user()->hasRole('School Admin')) {
+                    // Super Admin - all roles dikhao, koi filter nahi
+                } else {
+                    // School Admin / staff - sirf apne school ki roles
                     $builder->where('school_id', Auth::user()->school_id);
                 }
             }
