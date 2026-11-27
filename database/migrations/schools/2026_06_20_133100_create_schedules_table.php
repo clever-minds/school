@@ -13,14 +13,17 @@ return new class extends Migration
      */
     public function up()
     {
-        Schema::create('schedules', function (Blueprint $table) {
-            $table->id();
-            $table->unsignedBigInteger('school_id')->nullable();
-            $table->string('title');
-            $table->text('description')->nullable();
-            $table->date('date');
-            $table->timestamps();
-        });
+        $schema = Schema::connection($this->getConnection());
+        if (!$schema->hasTable('schedules')) {
+            $schema->create('schedules', function (Blueprint $table) {
+                $table->id();
+                $table->unsignedBigInteger('school_id')->nullable();
+                $table->string('title');
+                $table->text('description')->nullable();
+                $table->date('date');
+                $table->timestamps();
+            });
+        }
     }
 
     /**
