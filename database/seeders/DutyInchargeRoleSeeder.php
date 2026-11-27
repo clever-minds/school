@@ -208,18 +208,19 @@ class DutyInchargeRoleSeeder extends Seeder
 
         if (!$userId) {
             $userId = DB::connection($conn)->table('users')->insertGetId([
-                'first_name'        => 'Duty',
-                'last_name'         => 'Incharge',
-                'email'             => $this->dutyEmail,
-                'password'          => Hash::make('duty@123'),
-                'mobile'            => '9000000000',
-                'gender'            => 'male',
-                'current_address'   => 'School Campus',
-                'permanent_address' => 'School Campus',
-                'school_id'         => $tenantSchoolId,
-                'status'            => 1,
-                'created_at'        => now(),
-                'updated_at'        => now(),
+                'first_name'          => 'Duty',
+                'last_name'           => 'Incharge',
+                'email'               => $this->dutyEmail,
+                'password'            => Hash::make('duty@123'),
+                'mobile'              => '9000000000',
+                'gender'              => 'male',
+                'current_address'     => 'School Campus',
+                'permanent_address'   => 'School Campus',
+                'school_id'           => $tenantSchoolId,
+                'status'              => 1,
+                'two_factor_enabled'  => 0,  // 2FA disabled - direct login
+                'created_at'          => now(),
+                'updated_at'          => now(),
             ]);
 
             $this->command->info("   ✅ User created:");
@@ -228,6 +229,17 @@ class DutyInchargeRoleSeeder extends Seeder
             $this->command->line("      🏫 School ID: {$tenantSchoolId}");
         } else {
             $this->command->info("   ℹ️  User '{$this->dutyEmail}' already exists (ID: {$userId}).");
+
+            // ── Fix: disable 2FA for existing user so login works directly
+            DB::connection($conn)->table('users')
+                ->where('id', $userId)
+                ->update([
+                    'two_factor_enabled'    => 0,
+                    'two_factor_secret'     => null,
+                    'two_factor_expires_at' => null,
+                    'updated_at'            => now(),
+                ]);
+            $this->command->line("      ✅ 2FA disabled for existing user.");
         }
 
         // ── 5. Assign role to user (model_has_roles) ─────────────────
