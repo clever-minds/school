@@ -173,6 +173,22 @@ class DutyInchargeRoleSeeder extends Seeder
             return;
         }
 
+        // ── 4a. Cleanup old demo users (duty.incharge@school*.demo) ──
+        $oldUsers = DB::connection($conn)->table('users')
+            ->where('email', 'LIKE', 'duty.incharge@school%.demo')
+            ->get(['id', 'email']);
+
+        foreach ($oldUsers as $oldUser) {
+            // Remove role assignments first
+            DB::connection($conn)->table('model_has_roles')
+                ->where('model_type', 'App\\Models\\User')
+                ->where('model_id', $oldUser->id)
+                ->delete();
+            // Delete user
+            DB::connection($conn)->table('users')->where('id', $oldUser->id)->delete();
+            $this->command->line("   🗑️  Removed old demo user: {$oldUser->email}");
+        }
+
         // Check if user already exists
         $userId = DB::connection($conn)->table('users')
             ->where('email', $this->dutyEmail)->value('id');
