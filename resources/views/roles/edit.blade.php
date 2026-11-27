@@ -35,6 +35,9 @@
                             </div>
                             @php
                                 $groupedPermissions = $permission->groupBy(function ($item) {
+                                    if (str_starts_with($item->name, 'morning-routine-checklist-')) {
+                                        return 'morning_routine_checklist';
+                                    }
                                     if (str_starts_with($item->name, 'staff-time-slot-')) {
                                         return 'staff_time_slot';
                                     }

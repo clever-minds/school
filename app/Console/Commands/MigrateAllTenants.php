@@ -95,6 +95,8 @@ class MigrateAllTenants extends Command
                 'database/migrations/schools/2026_10_16_101500_create_staff_performance_evaluations_table.php',
                 'database/migrations/schools/2026_11_16_101000_create_staff_time_slots_table.php',
                 'database/migrations/schools/2026_11_16_103000_add_staff_time_slot_permissions.php',
+                'database/migrations/schools/2026_11_27_122000_create_morning_routine_checklists_table.php',
+                'database/migrations/schools/2026_11_27_122500_add_morning_routine_checklist_permissions.php',
             ];
 
             foreach ($migrations as $path) {

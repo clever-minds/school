@@ -394,8 +394,9 @@ class TeacherController extends Controller {
                 'joining_date'       => date('Y-m-d', strtotime($request->joining_date)),
                 'staff_time_slot_id' => $request->filled('staff_time_slot_id') ? $request->staff_time_slot_id : null,
             ];
-            if ($user->staff) {
-                $this->staff->update($user->staff->id, $staffData);
+            $staff = $user->staff ?? \App\Models\Staff::where('user_id', $user->id)->first();
+            if ($staff) {
+                $staff->update($staffData);
             } else {
                 $this->staff->create(array_merge($staffData, ['user_id' => $user->id]));
             }

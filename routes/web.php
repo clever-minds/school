@@ -56,6 +56,7 @@ use App\Http\Controllers\SliderController;
 use App\Http\Controllers\StaffController;
 use App\Http\Controllers\StaffPerformanceController;
 use App\Http\Controllers\StaffTimeSlotController;
+use App\Http\Controllers\MorningRoutineChecklistController;
 use App\Http\Controllers\StreamController;
 use App\Http\Controllers\StudentController;
 use App\Http\Controllers\SubjectController;
@@ -479,6 +480,12 @@ Route::post('/admin/impersonation-exit',
             Route::delete('trash/{id}', [StaffTimeSlotController::class, 'trash'])->name('staff-time-slot.trash');
         });
         Route::resource('staff-time-slot', StaffTimeSlotController::class);
+
+        /*** Morning Routine Protocol & Inspection Checklist ***/
+        Route::get('morning-routine-checklist/{id}/print', [MorningRoutineChecklistController::class, 'print'])->name('morning-routine-checklist.print');
+        Route::get('morning-routine-checklist/{id}/pdf', [MorningRoutineChecklistController::class, 'downloadPdf'])->name('morning-routine-checklist.pdf');
+        Route::post('morning-routine-checklist/{id}/review', [MorningRoutineChecklistController::class, 'review'])->name('morning-routine-checklist.review');
+        Route::resource('morning-routine-checklist', MorningRoutineChecklistController::class);
 
         Route::group(['prefix' => 'staff-attendance'], static function () {
             Route::get('/', [StaffAttendanceController::class, 'index'])->name('staff-attendance.index');

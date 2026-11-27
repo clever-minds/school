@@ -536,6 +536,16 @@
             </li>
         @endif
 
+        {{-- Morning Routine Protocol & Inspection Checklist --}}
+        @canany(['morning-routine-checklist-list', 'morning-routine-checklist-create', 'morning-routine-checklist-review'])
+            <li class="nav-item">
+                <a href="{{ route('morning-routine-checklist.index') }}" class="nav-link">
+                    <i class="fa fa-calendar-check-o menu-icon"></i>
+                    <span class="menu-title">{{ __('Morning Checklist') }}</span>
+                </a>
+            </li>
+        @endcanany
+
         {{-- announceent --}}
         @can('announcement-list')
             <li class="nav-item">

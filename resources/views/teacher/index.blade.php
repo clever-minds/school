@@ -382,6 +382,7 @@
                 </div>
                 <form id="editdata" class="edit-form" action="{{ url('teachers') }}" novalidate="novalidate" enctype="multipart/form-data">
                     @csrf
+                    <input type="hidden" name="id" id="id">
                     <div class="modal-body">
                         <div class="row">
                             <div class="form-group col-sm-12 col-md-12 col-lg-4">
