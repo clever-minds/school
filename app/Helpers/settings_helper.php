@@ -221,3 +221,31 @@ function format_date($date)
     }
     return $date;
 }
+
+/**
+ * Return school-specific Contact Us HTML, falling back to General Settings fields if not customized.
+ */
+function getSchoolContactUsHtml($schoolSettings): string
+{
+    $customContactUs = isset($schoolSettings['contact_us']) ? htmlspecialchars_decode((string) $schoolSettings['contact_us']) : '';
+    if (trim(strip_tags($customContactUs)) !== '') {
+        return $customContactUs;
+    }
+
+    $parts = [];
+    if (!empty($schoolSettings['school_name'])) {
+        $parts[] = '<p><strong>' . e($schoolSettings['school_name']) . '</strong></p>';
+    }
+    if (!empty($schoolSettings['school_address'])) {
+        $parts[] = '<p><strong>Address</strong><br>' . nl2br(e($schoolSettings['school_address'])) . '</p>';
+    }
+    if (!empty($schoolSettings['school_email'])) {
+        $email = e($schoolSettings['school_email']);
+        $parts[] = '<p><strong>Email:</strong><br><a href="mailto:' . $email . '">' . $email . '</a></p>';
+    }
+    if (!empty($schoolSettings['school_phone'])) {
+        $parts[] = '<p><strong>Phone:</strong><br>' . e($schoolSettings['school_phone']) . '</p>';
+    }
+
+    return implode("\n", $parts);
+}

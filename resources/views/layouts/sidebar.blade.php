@@ -1443,6 +1443,12 @@
                                     href="{{ route('school-settings.refund-cancellation') }}">{{ __('refund_cancellation') }}</a>
                             </li>
 
+                            <!-- Contact Us -->
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                    href="{{ route('school-settings.contact-us') }}">{{ __('contact_us') }}</a>
+                            </li>
+
                         @endcan
 
                         @role('Super Admin')

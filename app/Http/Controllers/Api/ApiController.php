@@ -961,7 +961,7 @@ class ApiController extends Controller
     public function getSchoolSettings(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'type' => 'required|in:privacy_policy,terms_condition,refund_cancellation'
+            'type' => 'required|in:privacy_policy,terms_condition,refund_cancellation,contact_us'
         ]);
 
         if ($validator->fails()) {
@@ -979,7 +979,11 @@ class ApiController extends Controller
                 $schoolSettings = $this->cache->getSchoolSettings();
             }
 
-            $data = isset($schoolSettings[$request->type]) ? htmlspecialchars_decode($schoolSettings[$request->type]) : "";
+            if ($request->type === 'contact_us') {
+                $data = getSchoolContactUsHtml($schoolSettings);
+            } else {
+                $data = isset($schoolSettings[$request->type]) ? htmlspecialchars_decode($schoolSettings[$request->type]) : "";
+            }
             ResponseService::successResponse("Data Fetched Successfully", $data);
         } catch (Throwable $e) {
             ResponseService::logErrorResponse($e);
