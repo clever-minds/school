@@ -39,27 +39,8 @@ class MorningRoutineChecklistPermissionSeeder extends Seeder
             ->pluck('id', 'name')
             ->toArray();
 
-        // Assign to Super Admin in main database
-        $superAdminId = DB::connection('mysql')->table('roles')->where('name', 'Super Admin')->value('id');
-        if ($superAdminId && !empty($mainPermMap)) {
-            $rows = [];
-            foreach ($mainPermMap as $permId) {
-                $rows[] = ['permission_id' => $permId, 'role_id' => $superAdminId];
-            }
-            DB::connection('mysql')->table('role_has_permissions')->insertOrIgnore($rows);
-            $this->command->info("✅ Permissions assigned to Super Admin in main DB.");
-        }
-
-        // Assign to School Admin in main database
-        $mainSchoolAdminIds = DB::connection('mysql')->table('roles')->where('name', 'School Admin')->pluck('id')->toArray();
-        foreach ($mainSchoolAdminIds as $adminRoleId) {
-            $rows = [];
-            foreach ($mainPermMap as $permId) {
-                $rows[] = ['permission_id' => $permId, 'role_id' => $adminRoleId];
-            }
-            DB::connection('mysql')->table('role_has_permissions')->insertOrIgnore($rows);
-            $this->command->info("✅ Permissions assigned to School Admin (ID: {$adminRoleId}) in main DB.");
-        }
+        // Assign to Super Admin, School Admin, and Principal in main database
+        $this->assignPermissionsToRoles('mysql', $mainPermMap, ['Super Admin', 'School Admin', 'Principal']);
 
         // 2. Sync to all Tenant Databases
         $schools = DB::connection('mysql')->table('schools')->get();
@@ -93,16 +74,27 @@ class MorningRoutineChecklistPermissionSeeder extends Seeder
                     ->pluck('id', 'name')
                     ->toArray();
 
-                // 2c. Assign to School Admin
-                $adminRoleId = DB::connection('school')->table('roles')->where('name', 'School Admin')->value('id');
-                if ($adminRoleId && !empty($tenantPermMap)) {
-                    $rows = [];
-                    foreach ($tenantPermMap as $permId) {
-                        $rows[] = ['permission_id' => $permId, 'role_id' => $adminRoleId];
-                    }
-                    DB::connection('school')->table('role_has_permissions')->insertOrIgnore($rows);
-                    $this->command->info("   ✅ Permissions assigned to 'School Admin' in {$schoolName}");
+                // 2c. Ensure Principal role exists in tenant DB if missing
+                $tenantSchoolId = DB::connection('school')->table('schools')->value('id') ?? $school->id;
+                $principalExists = DB::connection('school')->table('roles')
+                    ->where('name', 'Principal')
+                    ->where('guard_name', 'web')
+                    ->exists();
+                if (!$principalExists) {
+                    DB::connection('school')->table('roles')->insert([
+                        'name'        => 'Principal',
+                        'guard_name'  => 'web',
+                        'school_id'   => $tenantSchoolId,
+                        'custom_role' => 1,
+                        'editable'    => 1,
+                        'created_at'  => now(),
+                        'updated_at'  => now(),
+                    ]);
+                    $this->command->info("   ✅ 'Principal' role created in {$schoolName}");
                 }
+
+                // 2d. Assign all CRUD + review permissions to School Admin & Principal
+                $this->assignPermissionsToRoles('school', $tenantPermMap, ['School Admin', 'Principal'], $schoolName);
 
                 app()[PermissionRegistrar::class]->forgetCachedPermissions();
             } catch (Throwable $e) {
@@ -113,5 +105,43 @@ class MorningRoutineChecklistPermissionSeeder extends Seeder
         DB::setDefaultConnection('mysql');
         app()[PermissionRegistrar::class]->forgetCachedPermissions();
         $this->command->info("\n🎉 Morning routine checklist permissions synced successfully across all databases!");
+    }
+
+    /**
+     * Assign the given permission IDs to all matching roles on the specified connection.
+     */
+    private function assignPermissionsToRoles(string $connection, array $permMap, array $roleNames, ?string $label = null): void
+    {
+        if (empty($permMap)) {
+            return;
+        }
+
+        $roles = DB::connection($connection)->table('roles')
+            ->whereIn('name', $roleNames)
+            ->where('guard_name', 'web')
+            ->get(['id', 'name']);
+
+        foreach ($roles as $role) {
+            $existingPermIds = DB::connection($connection)->table('role_has_permissions')
+                ->where('role_id', $role->id)
+                ->whereIn('permission_id', array_values($permMap))
+                ->pluck('permission_id')
+                ->toArray();
+
+            $missingPermIds = array_diff(array_values($permMap), $existingPermIds);
+            $context = $label ? " in {$label}" : " in main DB";
+
+            if (empty($missingPermIds)) {
+                $this->command->info("   ℹ️  '{$role->name}' (ID: {$role->id}) already has all permissions{$context} — skipped.");
+                continue;
+            }
+
+            $rows = [];
+            foreach ($missingPermIds as $permId) {
+                $rows[] = ['permission_id' => $permId, 'role_id' => $role->id];
+            }
+            DB::connection($connection)->table('role_has_permissions')->insertOrIgnore($rows);
+            $this->command->info("   ✅ Added " . count($missingPermIds) . " missing permission(s) to '{$role->name}' (ID: {$role->id}){$context}");
+        }
     }
 }

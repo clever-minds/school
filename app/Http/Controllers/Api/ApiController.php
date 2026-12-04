@@ -961,7 +961,7 @@ class ApiController extends Controller
     public function getSchoolSettings(Request $request)
     {
         $validator = Validator::make($request->all(), [
-            'type' => 'required|in:privacy_policy,terms_condition,refund_cancellation,contact_us'
+            'type' => 'required|in:privacy_policy,terms_condition,refund_cancellation,contact_us,about_us'
         ]);
 
         if ($validator->fails()) {
@@ -981,6 +981,8 @@ class ApiController extends Controller
 
             if ($request->type === 'contact_us') {
                 $data = getSchoolContactUsHtml($schoolSettings);
+            } elseif ($request->type === 'about_us') {
+                $data = getSchoolAboutUsHtml($schoolSettings);
             } else {
                 $data = isset($schoolSettings[$request->type]) ? htmlspecialchars_decode($schoolSettings[$request->type]) : "";
             }

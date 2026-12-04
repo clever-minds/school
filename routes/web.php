@@ -902,6 +902,7 @@ Route::post('/admin/impersonation-exit',
 
             Route::get('refund-cancellation', [SchoolSettingsController::class, 'refund_cancellation'])->name('school-settings.refund-cancellation');
             Route::get('contact-us', [SchoolSettingsController::class, 'contact_us'])->name('school-settings.contact-us');
+            Route::get('about-us', [SchoolSettingsController::class, 'about_us'])->name('school-settings.about-us');
 
             Route::get('third-party-apis', [SchoolSettingsController::class, 'thirdPartyApiIndex'])->name('school-settings.third-party');
             Route::post('third-party-apis', [SchoolSettingsController::class, 'thirdPartyApiUpdate'])->name('school-settings.third-party.update');
@@ -1175,6 +1176,7 @@ Route::get('school-settings/{id}/terms-condition', [SchoolSettingsController::cl
 Route::get('school-settings/{id}/privacy-policy', [SchoolSettingsController::class, 'public_privacy_policy'])->name('school-settings.get-privacy-policy');
 Route::get('school-settings/{id}/refund-cancellation', [SchoolSettingsController::class, 'public_refund_cancellation'])->name('school-settings.get-refund-cancellation');
 Route::get('school-settings/{id}/contact-us', [SchoolSettingsController::class, 'public_contact_us'])->name('school-settings.get-contact-us');
+Route::get('school-settings/{id}/about-us', [SchoolSettingsController::class, 'public_about_us'])->name('school-settings.get-about-us');
 // End school terms & conditions
 
 // Payment Gateway Apps Status 

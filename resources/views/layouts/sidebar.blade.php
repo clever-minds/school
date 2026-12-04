@@ -1449,6 +1449,12 @@
                                     href="{{ route('school-settings.contact-us') }}">{{ __('contact_us') }}</a>
                             </li>
 
+                            <!-- About Us -->
+                            <li class="nav-item">
+                                <a class="nav-link"
+                                    href="{{ route('school-settings.about-us') }}">{{ __('about_us') }}</a>
+                            </li>
+
                         @endcan
 
                         @role('Super Admin')

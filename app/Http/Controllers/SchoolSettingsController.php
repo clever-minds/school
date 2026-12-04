@@ -528,6 +528,25 @@ class SchoolSettingsController extends Controller {
         return getSchoolContactUsHtml($schoolSettings);
     }
 
+    public function about_us()
+    {
+        $name = 'about_us';
+        $schoolSettings = $this->cache->getSchoolSettings();
+        $data = getSchoolAboutUsHtml($schoolSettings);
+        return view('school-settings.terms_condition', compact('name', 'data'));
+    }
+
+    public function public_about_us($id)
+    {
+        $school = School::on('mysql')->find($id);
+        if (!$school) {
+            abort(404);
+        }
+        SchoolDataService::switchToSchoolDatabase($id);
+        $schoolSettings = $this->cache->getSchoolSettings('*', $id);
+        return getSchoolAboutUsHtml($schoolSettings);
+    }
+
     public function thirdPartyApiIndex()
     {
         ResponseService::noFeatureThenRedirect('Website Management');

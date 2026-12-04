@@ -11,6 +11,7 @@ use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
@@ -110,9 +111,7 @@ class MorningRoutineChecklistController extends Controller
             return response()->json($bulkData);
         }
 
-        $staffUsers = User::Owner()->whereHas('roles', function ($q) {
-            $q->whereIn('name', ['School Admin', 'Teacher', 'Staff', 'Vice Principal', 'Coordinator']);
-        })->select('id', 'first_name', 'last_name')->get();
+        $staffUsers = $this->getStaffUsers();
 
         return view('morning_routine_checklist.index', compact('staffUsers'));
     }
@@ -131,9 +130,7 @@ class MorningRoutineChecklistController extends Controller
         $teacherAttendanceItems = MorningRoutineChecklist::getDefaultTeacherAttendanceItems();
         $assemblyGroomingItems = MorningRoutineChecklist::getDefaultAssemblyGroomingItems();
 
-        $staffUsers = User::Owner()->whereHas('roles', function ($q) {
-            $q->whereIn('name', ['School Admin', 'Teacher', 'Staff', 'Vice Principal', 'Coordinator']);
-        })->select('id', 'first_name', 'last_name')->get();
+        $staffUsers = $this->getStaffUsers();
 
         return view('morning_routine_checklist.create', compact(
             'date',
@@ -199,6 +196,8 @@ class MorningRoutineChecklistController extends Controller
 
             DB::commit();
 
+            $this->notifyPrincipals($checklist, 'submitted');
+
             if ($request->wantsJson()) {
                 return ResponseService::successResponse('Morning Routine Checklist submitted successfully.');
             }
@@ -229,9 +228,7 @@ class MorningRoutineChecklistController extends Controller
 
         $checklist = MorningRoutineChecklist::Owner()->findOrFail($id);
 
-        $staffUsers = User::Owner()->whereHas('roles', function ($q) {
-            $q->whereIn('name', ['School Admin', 'Teacher', 'Staff', 'Vice Principal', 'Coordinator']);
-        })->select('id', 'first_name', 'last_name')->get();
+        $staffUsers = $this->getStaffUsers();
 
         return view('morning_routine_checklist.edit', compact('checklist', 'staffUsers'));
     }
@@ -279,9 +276,17 @@ class MorningRoutineChecklistController extends Controller
                 $data['duty_in_charge_signed_at'] = now();
             }
 
+            if ($checklist->status === 'rejected') {
+                $data['status'] = 'submitted';
+                $data['reviewed_by'] = null;
+                $data['reviewed_at'] = null;
+            }
+
             $checklist->update($data);
 
             DB::commit();
+
+            $this->notifyPrincipals($checklist, 'updated');
 
             if ($request->wantsJson()) {
                 return ResponseService::successResponse('Morning Routine Checklist updated successfully.');
@@ -372,5 +377,57 @@ class MorningRoutineChecklistController extends Controller
 
         $fileName = 'Morning_Routine_Checklist_' . date('Y_m_d', strtotime($checklist->date)) . '.pdf';
         return $pdf->download($fileName);
+    }
+
+    private function getStaffUsers()
+    {
+        return User::Owner()->whereHas('roles', function ($q) {
+            $q->withoutGlobalScope('school')
+                ->whereIn('name', ['School Admin', 'Teacher', 'Staff', 'Vice Principal', 'Coordinator', 'Duty Incharge']);
+        })->select('id', 'first_name', 'last_name')->get();
+    }
+
+    private function notifyPrincipals(MorningRoutineChecklist $checklist, string $action): void
+    {
+        try {
+            $recipientIds = User::where('school_id', $checklist->school_id)
+                ->whereHas('roles', function ($q) {
+                    $q->withoutGlobalScope('school')
+                        ->where(function ($roleQuery) {
+                            $roleQuery->where('name', 'Principal')
+                                ->orWhereHas('permissions', function ($permQuery) {
+                                    $permQuery->where('name', 'morning-routine-checklist-review');
+                                });
+                        });
+                })
+                ->where('id', '!=', Auth::id())
+                ->pluck('id')
+                ->unique()
+                ->values()
+                ->toArray();
+
+            if (empty($recipientIds)) {
+                return;
+            }
+
+            $checklist->loadMissing('duty_in_charge');
+            $dutyInChargeName = $checklist->duty_in_charge?->full_name
+                ?: ($checklist->duty_in_charge_sign ?: (Auth::user()?->full_name ?? 'Duty Incharge'));
+            $formattedDate = date('d-m-Y', strtotime($checklist->date));
+
+            $title = $action === 'updated'
+                ? 'Morning Routine Checklist Updated'
+                : 'Morning Routine Checklist Submitted';
+
+            $verb = $action === 'updated' ? 'updated and submitted' : 'submitted';
+            $body = "{$dutyInChargeName} has {$verb} the Morning Routine Checklist for {$formattedDate} ({$checklist->day}).";
+
+            send_notification($recipientIds, $title, $body, 'Morning Routine Checklist', [
+                'school_id'    => $checklist->school_id,
+                'checklist_id' => $checklist->id,
+            ]);
+        } catch (Throwable $e) {
+            Log::error('MorningRoutineChecklist Principal notification failed: ' . $e->getMessage());
+        }
     }
 }

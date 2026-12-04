@@ -249,3 +249,33 @@ function getSchoolContactUsHtml($schoolSettings): string
 
     return implode("\n", $parts);
 }
+
+/**
+ * Return school-specific About Us HTML, falling back to Web/General Settings fields if not customized.
+ */
+function getSchoolAboutUsHtml($schoolSettings): string
+{
+    $customAboutUs = isset($schoolSettings['about_us']) ? htmlspecialchars_decode((string) $schoolSettings['about_us']) : '';
+    if (trim(strip_tags($customAboutUs)) !== '') {
+        return $customAboutUs;
+    }
+
+    $parts = [];
+    if (!empty($schoolSettings['about_us_title'])) {
+        $parts[] = '<p><strong>' . e($schoolSettings['about_us_title']) . '</strong></p>';
+    } elseif (!empty($schoolSettings['school_name'])) {
+        $parts[] = '<p><strong>' . e($schoolSettings['school_name']) . '</strong></p>';
+    }
+
+    if (!empty($schoolSettings['about_us_heading'])) {
+        $parts[] = '<p><strong>' . e($schoolSettings['about_us_heading']) . '</strong></p>';
+    }
+
+    if (!empty($schoolSettings['about_us_description'])) {
+        $parts[] = '<p>' . nl2br(e($schoolSettings['about_us_description'])) . '</p>';
+    } elseif (!empty($schoolSettings['school_tagline'])) {
+        $parts[] = '<p>' . nl2br(e($schoolSettings['school_tagline'])) . '</p>';
+    }
+
+    return implode("\n", $parts);
+}
