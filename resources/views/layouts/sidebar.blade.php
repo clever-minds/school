@@ -1248,8 +1248,8 @@
             </li>
         @endcanany
 
-        {{-- System Settings (Commented out) --}}
-        {{-- @canany(['app-settings', 'language-list', 'school-setting-manage', 'system-setting-manage',
+        {{-- System Settings --}}
+        @canany(['app-settings', 'language-list', 'school-setting-manage', 'system-setting-manage',
             'fcm-setting-manage', 'email-setting-create', 'privacy-policy', 'contact-us', 'about-us', 'guidance-create',
             'guidance-list', 'guidance-edit', 'guidance-delete', 'email-template'])
             <li class="nav-item">
@@ -1304,11 +1304,11 @@
                         @endcan
                         @endrole
 
-                        <!-- @can('front-site-setting')
+                        {{-- @can('front-site-setting')
                             <li class="nav-item">
                                 <a class="nav-link" href="{{ route('system-settings.front-site-settings') }}">{{ __('front_site_settings') }}</a>
                             </li>
-                        @endcan -->
+                        @endcan --}}
                         @canany(['guidance-create', 'guidance-list', 'guidance-edit', 'guidance-delete'])
                             <li class="nav-item">
                                 <a class="nav-link" href="{{ route('guidances.index') }}">{{ __('guidance') }}</a>
@@ -1332,12 +1332,12 @@
                         @endcan
                         @endrole
 
-                        <!-- @can('fees-config')
+                        {{-- @can('fees-config')
                             <li class="nav-item">
                                 <a href="{{ route('fees.config.index') }}" class="nav-link" data-name="{{ Auth::user()->getRoleNames()[0] }}" data-access="@hasFeatureAccess('Fees Management')">
                                     {{ __('Fees Settings') }}</a>
                             </li>
-                        @endcan -->
+                        @endcan --}}
 
                         @can('school-setting-manage')
                             <li class="nav-item">
@@ -1399,11 +1399,11 @@
                         @endcan
                         @endrole
 
-                        <!-- @can('database-backup')
+                        {{-- @can('database-backup')
                             <li class="nav-item">
                                 <a class="nav-link" href="{{ url('database-backup') }}">{{ __('database_backup') }}</a>
                             </li>
-                        @endcan -->
+                        @endcan --}}
 
 
 
@@ -1476,7 +1476,7 @@
                     </ul>
                 </div>
             </li>
-        @endcanany --}}
+        @endcanany
 
         @if (Auth::user()->hasRole('Super Admin'))
             <li class="nav-item">
