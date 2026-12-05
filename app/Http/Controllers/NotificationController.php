@@ -334,4 +334,50 @@ class NotificationController extends Controller
         return response()->json($bulkData);
 
     }
+
+    public function readAndRedirect($id)
+    {
+        $notificationUser = \App\Models\NotificationUser::with('notification')
+            ->where('id', $id)
+            ->where('user_id', Auth::id())
+            ->first();
+
+        if ($notificationUser) {
+            if (!$notificationUser->is_read) {
+                $notificationUser->update([
+                    'is_read' => true,
+                    'read_at' => now(),
+                ]);
+            }
+
+            $notification = $notificationUser->notification;
+            if ($notification && str_starts_with((string) $notification->title, 'Morning Routine Checklist')) {
+                if (preg_match('/(\d{2}-\d{2}-\d{4})/', (string) $notification->message, $matches)) {
+                    $date = Carbon::createFromFormat('d-m-Y', $matches[1])->format('Y-m-d');
+                    $checklist = \App\Models\MorningRoutineChecklist::Owner()
+                        ->whereDate('date', $date)
+                        ->orderByDesc('id')
+                        ->first();
+                    if ($checklist) {
+                        return redirect()->route('morning-routine-checklist.show', $checklist->id);
+                    }
+                }
+                return redirect()->route('morning-routine-checklist.index');
+            }
+        }
+
+        return redirect()->back();
+    }
+
+    public function markAllRead()
+    {
+        \App\Models\NotificationUser::where('user_id', Auth::id())
+            ->where('is_read', false)
+            ->update([
+                'is_read' => true,
+                'read_at' => now(),
+            ]);
+
+        return redirect()->back();
+    }
 }

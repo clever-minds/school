@@ -110,6 +110,25 @@ class ViewServiceProvider extends ServiceProvider {
                 $view->with('sessionYear', $cache->getDefaultSessionYear());
                 $view->with('schoolSettings', $cache->getSchoolSettings());
                 $view->with('semester', $cache->getDefaultSemesterData());
+
+                $headerNotifications = collect();
+                $unreadNotificationCount = 0;
+                try {
+                    $headerNotifications = \App\Models\NotificationUser::with('notification')
+                        ->where('user_id', Auth::id())
+                        ->whereHas('notification')
+                        ->orderByDesc('id')
+                        ->limit(10)
+                        ->get();
+                    $unreadNotificationCount = \App\Models\NotificationUser::where('user_id', Auth::id())
+                        ->where('is_read', false)
+                        ->count();
+                } catch (\Throwable $th) {
+                    $headerNotifications = collect();
+                    $unreadNotificationCount = 0;
+                }
+                $view->with('headerNotifications', $headerNotifications);
+                $view->with('unreadNotificationCount', $unreadNotificationCount);
             }
         });
 

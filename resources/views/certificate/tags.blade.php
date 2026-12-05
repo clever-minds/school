@@ -10,6 +10,7 @@
     <a data-value="{admission_no}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('admission_no') }} }</a>
     <a data-value="{current_address}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('current_address') }} }</a>
     <a data-value="{permanent_address}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('permanent_address') }} }</a>
+    <a data-value="{student_home_address}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('student_home_address') }} }</a>
     <a data-value="{gender}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('gender') }} }</a>
     <a data-value="{admission_date}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('admission_date') }} }</a>
     <a data-value="{guardian_name}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('guardian_name') }} }</a>

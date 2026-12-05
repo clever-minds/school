@@ -46,6 +46,13 @@
                     </div>
                 @endif
 
+                {{-- Dise code --}}
+                @if (in_array('dise_code', $certificateTemplate->fields))
+                    <div {!! $style['dise_code'] ?? '' !!}>
+                        {{ $settings['dise_code'] ?? '' }}
+                    </div>
+                @endif
+
                 {{-- User image --}}
                 @if (in_array('user_image', $certificateTemplate->fields))
                     <img src="{{ $user['image'] }}" {!! $style['user_image'] !!} alt="" class="user_image">

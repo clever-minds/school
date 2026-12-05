@@ -305,6 +305,10 @@ class CertificateTemplateController extends Controller
                 $style['school_email'] = 'style="position:absolute; left: 125px;top: 175px"';
             }
 
+            if (!isset($style['dise_code'])) {
+                $style['dise_code'] = 'style="position:absolute; left: 125px;top: 220px"';
+            }
+
             if (!isset($style['school_logo'])) {
                 $style['school_logo'] = 'style="position:absolute; left: 525px;top: 75px"';
             }
@@ -522,6 +526,7 @@ class CertificateTemplateController extends Controller
             '{admission_no}' => $user->student->admission_no,
             '{current_address}' => $user->current_address,
             '{permanent_address}' => $user->permanent_address,
+            '{student_home_address}' => !empty($user->current_address) ? $user->current_address : ($user->permanent_address ?? ''),
             '{gender}' => $user->gender,
             '{nationality}' => $user->student->nationality,
              '{dise_code}' => $settings['dise_code'] ?? '',

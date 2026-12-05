@@ -28,7 +28,7 @@
                         </div>
                         <div class="row">
                             <div class="form-group col-sm-12 col-md-12">
-                                <div class="d-flex">
+                                <div class="d-flex flex-wrap">
                                     <div class="form-check w-fit-content ml-3">
                                         <label class="form-check-label ml-4">
                                             <input type="checkbox" class="form-check-input" {{ in_array('school_name', $certificateTemplate->fields) ? 'checked' : '' }} name="school_data[]" value="school_name">{{ __('school_name') }}
@@ -82,6 +82,12 @@
                                             <input type="checkbox" class="form-check-input" {{ in_array('title', $certificateTemplate->fields) ? 'checked' : '' }} name="school_data[]" value="title">{{ __('title') }}
                                         </label>
                                     </div>
+
+                                    <div class="form-check w-fit-content ml-3">
+                                        <label class="form-check-label ml-4">
+                                            <input type="checkbox" class="form-check-input" {{ in_array('dise_code', $certificateTemplate->fields) ? 'checked' : '' }} name="school_data[]" value="dise_code">{{ __('dise_code') }}
+                                        </label>
+                                    </div>
                                 </div>
                             </div>
 
@@ -115,6 +121,8 @@
                             <input type="hidden" name="style[school_mobile]" value="{{ $style['school_mobile'] ?? '' }}" id="school_mobile">
                             {{-- School email --}}
                             <input type="hidden" name="style[school_email]" value="{{ $style['school_email'] ?? '' }}" id="school_email">
+                            {{-- Dise code --}}
+                            <input type="hidden" name="style[dise_code]" value="{{ $style['dise_code'] ?? '' }}" id="dise_code">
                         </div>
                     </div>
                 </div>
@@ -174,6 +182,11 @@
                     <div class="draggableItem p-1 draggableText text-center" {!! $style['school_email'] ?? '' !!} id="item_school_email">
                         {{ $settings['school_email'] }}
                     </div>
+
+                    {{-- Dise code --}}
+                    <div class="draggableItem p-1 draggableText text-center" {!! $style['dise_code'] ?? '' !!} id="item_dise_code">
+                        {{ !empty($settings['dise_code']) ? $settings['dise_code'] : __('dise_code') }}
+                    </div>
                 </div>
 
             </div>
@@ -225,6 +238,11 @@
             // School email
             $('#item_school_email').css('top', '175px');
             $('#item_school_email').css('left', '125px');
+
+            // Dise code
+            $('#item_dise_code').css('top', '220px');
+            $('#item_dise_code').css('left', '125px');
+            $('#dise_code').val('style="position:absolute; left: 125px;top: 220px"');
             
         });
 

@@ -28,6 +28,9 @@ function send_notification($userIds, $title, $body, $type, $customData = [])
 
     $cache = app(CachingService::class);
     $sessionYear = $cache->getDefaultSessionYear($schoolId);
+    if (!$sessionYear) {
+        $sessionYear = \App\Models\SessionYear::where('school_id', $schoolId)->orderByDesc('default')->first();
+    }
 
     /* =====================================
      | 1️⃣ CREATE SINGLE MASTER NOTIFICATION
@@ -39,7 +42,7 @@ function send_notification($userIds, $title, $body, $type, $customData = [])
         'send_to'         => 'multiple',
         'event_date'      => $customData['event_date'] ?? null, 
         'image'           => $customData['image'] ?? null,     
-        'session_year_id' => $sessionYear->id,
+        'session_year_id' => $sessionYear?->id,
         'sender_id'       => $customData['sender_id'] ?? (auth()->check() ? auth()->user()->id : null),
     ]);
 
@@ -122,6 +125,10 @@ function send_notification($userIds, $title, $body, $type, $customData = [])
         $file = explode("storage/", $file ?? '');
         $file = end($file);
         $path = base_path('public/storage/' . $file);
+
+        if (empty($projectId) || empty($file) || !file_exists($path)) {
+            continue;
+        }
 
         $payload = [
             "message" => [

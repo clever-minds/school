@@ -1009,6 +1009,8 @@ Route::post('/admin/impersonation-exit',
 
         Route::group(['prefix' => 'notifications'], static function () {
             Route::get('user/show', [NotificationController::class, 'userShow'])->name('notifications.user.show');
+            Route::get('read/{id}', [NotificationController::class, 'readAndRedirect'])->name('notifications.read');
+            Route::post('mark-all-read', [NotificationController::class, 'markAllRead'])->name('notifications.mark-all-read');
         });
         Route::resource('notifications', NotificationController::class);
 

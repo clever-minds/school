@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Validator;
 use Throwable;
 
@@ -321,7 +322,13 @@ class MorningRoutineChecklistController extends Controller
 
     public function review(Request $request, $id)
     {
-        ResponseService::noAnyPermissionThenSendJson(['morning-routine-checklist-review']);
+        $isJsonRequest = $request->wantsJson() || $request->ajax();
+
+        if ($isJsonRequest) {
+            ResponseService::noAnyPermissionThenSendJson(['morning-routine-checklist-review']);
+        } else {
+            ResponseService::noAnyPermissionThenRedirect(['morning-routine-checklist-review']);
+        }
 
         $validator = Validator::make($request->all(), [
             'status'            => 'required|in:approved,rejected,submitted',
@@ -329,7 +336,14 @@ class MorningRoutineChecklistController extends Controller
         ]);
 
         if ($validator->fails()) {
-            return ResponseService::errorResponse($validator->errors()->first());
+            if ($isJsonRequest) {
+                return ResponseService::errorResponse($validator->errors()->first());
+            }
+
+            return redirect()->back()
+                ->withErrors($validator)
+                ->withInput()
+                ->with('error', $validator->errors()->first());
         }
 
         try {
@@ -345,11 +359,21 @@ class MorningRoutineChecklistController extends Controller
 
             DB::commit();
 
-            return ResponseService::successResponse('Checklist review submitted successfully.');
+            if ($isJsonRequest) {
+                return ResponseService::successResponse('Checklist review submitted successfully.');
+            }
+
+            return redirect()->route('morning-routine-checklist.show', $checklist->id)
+                ->with('success', 'Checklist review submitted successfully.');
         } catch (Throwable $e) {
             DB::rollBack();
             ResponseService::logErrorResponse($e, "MorningRoutineChecklistController -> review");
-            return ResponseService::errorResponse();
+
+            if ($isJsonRequest) {
+                return ResponseService::errorResponse();
+            }
+
+            return redirect()->back()->with('error', trans('error_occured'));
         }
     }
 
@@ -390,30 +414,36 @@ class MorningRoutineChecklistController extends Controller
     private function notifyPrincipals(MorningRoutineChecklist $checklist, string $action): void
     {
         try {
-            $recipientIds = User::where('school_id', $checklist->school_id)
-                ->whereHas('roles', function ($q) {
-                    $q->withoutGlobalScope('school')
-                        ->where(function ($roleQuery) {
-                            $roleQuery->where('name', 'Principal')
-                                ->orWhereHas('permissions', function ($permQuery) {
-                                    $permQuery->where('name', 'morning-routine-checklist-review');
-                                });
-                        });
-                })
+            $recipients = User::where('school_id', $checklist->school_id)
+                ->where('status', 1)
                 ->where('id', '!=', Auth::id())
-                ->pluck('id')
-                ->unique()
-                ->values()
-                ->toArray();
+                ->where(function ($query) {
+                    $query->whereHas('roles', function ($q) {
+                        $q->withoutGlobalScope('school')
+                            ->where(function ($roleQuery) {
+                                $roleQuery->where('name', 'Principal')
+                                    ->orWhereHas('permissions', function ($permQuery) {
+                                        $permQuery->where('name', 'morning-routine-checklist-review');
+                                    });
+                            });
+                    })->orWhereHas('permissions', function ($permQuery) {
+                        $permQuery->where('name', 'morning-routine-checklist-review');
+                    });
+                })
+                ->get(['id', 'first_name', 'last_name', 'email', 'school_id'])
+                ->unique('id')
+                ->values();
 
-            if (empty($recipientIds)) {
+            if ($recipients->isEmpty()) {
                 return;
             }
 
-            $checklist->loadMissing('duty_in_charge');
+            $checklist->loadMissing(['duty_in_charge', 'school']);
             $dutyInChargeName = $checklist->duty_in_charge?->full_name
                 ?: ($checklist->duty_in_charge_sign ?: (Auth::user()?->full_name ?? 'Duty Incharge'));
             $formattedDate = date('d-m-Y', strtotime($checklist->date));
+            $shiftStartFormatted = Carbon::parse($checklist->shift_start_time)->format('h:i A');
+            $schoolName = $checklist->school?->name ?: config('app.name', 'School');
 
             $title = $action === 'updated'
                 ? 'Morning Routine Checklist Updated'
@@ -422,10 +452,46 @@ class MorningRoutineChecklistController extends Controller
             $verb = $action === 'updated' ? 'updated and submitted' : 'submitted';
             $body = "{$dutyInChargeName} has {$verb} the Morning Routine Checklist for {$formattedDate} ({$checklist->day}).";
 
-            send_notification($recipientIds, $title, $body, 'Morning Routine Checklist', [
-                'school_id'    => $checklist->school_id,
-                'checklist_id' => $checklist->id,
-            ]);
+            $recipientIds = $recipients->pluck('id')->toArray();
+
+            try {
+                send_notification($recipientIds, $title, $body, 'Morning Routine Checklist', [
+                    'school_id'    => $checklist->school_id,
+                    'checklist_id' => $checklist->id,
+                ]);
+            } catch (Throwable $e) {
+                Log::error('MorningRoutineChecklist Principal push/DB notification failed: ' . $e->getMessage());
+            }
+
+            $reviewUrl = route('morning-routine-checklist.show', $checklist->id);
+            $subject = "{$title} - {$formattedDate} ({$checklist->day})";
+
+            foreach ($recipients as $recipient) {
+                if (empty($recipient->email) || !filter_var($recipient->email, FILTER_VALIDATE_EMAIL)) {
+                    continue;
+                }
+
+                try {
+                    $mailData = [
+                        'subject'             => $subject,
+                        'title'               => $title,
+                        'schoolName'          => $schoolName,
+                        'recipientName'       => $recipient->full_name ?: 'Principal',
+                        'summaryMessage'      => $body,
+                        'formattedDate'       => $formattedDate,
+                        'shiftStartFormatted' => $shiftStartFormatted,
+                        'dutyInChargeName'    => $dutyInChargeName,
+                        'checklist'           => $checklist,
+                        'reviewUrl'           => $reviewUrl,
+                    ];
+
+                    Mail::send('morning_routine_checklist.email', $mailData, static function ($message) use ($recipient, $subject) {
+                        $message->to($recipient->email)->subject($subject);
+                    });
+                } catch (Throwable $mailEx) {
+                    Log::error("MorningRoutineChecklist Principal email failed for {$recipient->email}: " . $mailEx->getMessage());
+                }
+            }
         } catch (Throwable $e) {
             Log::error('MorningRoutineChecklist Principal notification failed: ' . $e->getMessage());
         }

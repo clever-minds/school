@@ -1550,6 +1550,7 @@
     "remark": "Remark",
     "dise_code": "Dise Code",
     "student_uid": "Student Uid",
+    "student_home_address": "Student Home Address",
     "last_school": "Last School",
     "last_cleared_class": "Last Cleared Class",
     "education_board": "Education Board",

@@ -74,6 +74,56 @@
                 </div>
             </li> --}}
 
+            @if (!empty(Auth::user()->school_id))
+                <li class="nav-item dropdown">
+                    <a class="nav-link count-indicator dropdown-toggle" id="notificationDropdown" href="#" data-toggle="dropdown" aria-expanded="false">
+                        <i class="fa fa-bell-o"></i>
+                        @if(($unreadNotificationCount ?? 0) > 0)
+                            <span class="count-symbol bg-danger"></span>
+                        @endif
+                    </a>
+                    <div class="dropdown-menu dropdown-menu-right navbar-dropdown preview-list" aria-labelledby="notificationDropdown" style="min-width: 320px; max-height: 400px; overflow-y: auto;">
+                        <div class="d-flex justify-content-between align-items-center px-3 py-2 border-bottom">
+                            <h6 class="mb-0 font-weight-bold">
+                                {{ __('Notifications') }}
+                                @if(($unreadNotificationCount ?? 0) > 0)
+                                    <span class="badge badge-danger ml-1">{{ $unreadNotificationCount }}</span>
+                                @endif
+                            </h6>
+                            @if(($unreadNotificationCount ?? 0) > 0)
+                                <form action="{{ route('notifications.mark-all-read') }}" method="POST" class="m-0">
+                                    @csrf
+                                    <button type="submit" class="btn btn-link btn-sm p-0 text-primary">{{ __('Mark all read') }}</button>
+                                </form>
+                            @endif
+                        </div>
+                        @forelse(($headerNotifications ?? collect()) as $notifUser)
+                            @php $notif = $notifUser->notification; @endphp
+                            @if($notif)
+                                <a class="dropdown-item preview-item {{ !$notifUser->is_read ? 'bg-light' : '' }}" href="{{ route('notifications.read', $notifUser->id) }}">
+                                    <div class="preview-item-content d-flex align-items-start flex-column justify-content-center w-100">
+                                        <h6 class="preview-subject font-weight-{{ !$notifUser->is_read ? 'bold' : 'normal' }} mb-1 text-wrap" style="white-space: normal;">
+                                            {{ $notif->title }}
+                                        </h6>
+                                        <p class="text-gray small mb-1 text-wrap" style="white-space: normal;">
+                                            {{ \Illuminate\Support\Str::limit($notif->message, 120) }}
+                                        </p>
+                                        <span class="text-muted" style="font-size: 11px;">
+                                            {{ $notifUser->created_at ? $notifUser->created_at->diffForHumans() : '' }}
+                                        </span>
+                                    </div>
+                                </a>
+                                <div class="dropdown-divider my-0"></div>
+                            @endif
+                        @empty
+                            <div class="p-3 text-center text-muted small">
+                                {{ __('No notifications') }}
+                            </div>
+                        @endforelse
+                    </div>
+                </li>
+            @endif
+
             <li class="nav-item dropdown">
                 <a class="nav-link count-indicator dropdown-toggle" id="messageDropdown" href="#" data-toggle="dropdown" aria-expanded="false">
                     <i class="fa fa-language"></i>
