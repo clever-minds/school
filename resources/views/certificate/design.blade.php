@@ -175,7 +175,7 @@
 
                     {{-- School mobile --}}
                     <div class="draggableItem p-1 draggableText text-center" {!! $style['school_mobile'] ?? '' !!} id="item_school_mobile">
-                        {{ $settings['school_phone'] }}
+                        {{ !empty($settings['school_phone']) ? 'Contact :- ' . $settings['school_phone'] : 'Contact :-' }}
                     </div>
 
                     {{-- School email --}}
@@ -185,7 +185,7 @@
 
                     {{-- Dise code --}}
                     <div class="draggableItem p-1 draggableText text-center" {!! $style['dise_code'] ?? '' !!} id="item_dise_code">
-                        {{ !empty($settings['dise_code']) ? $settings['dise_code'] : __('dise_code') }}
+                        {{ !empty($settings['dise_code']) ? 'Dise code :- ' . $settings['dise_code'] : __('dise_code') }}
                     </div>
                 </div>
 

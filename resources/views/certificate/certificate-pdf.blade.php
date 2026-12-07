@@ -34,8 +34,10 @@
 
                 {{-- School mobile --}}
                 @if (in_array('school_mobile', $certificateTemplate->fields))
-                    <div {!! $style['school_mobile'] !!}>
-                        {{ $settings['school_phone'] }}
+                    <div {!! $style['school_mobile'] ?? '' !!}>
+                        @if (!empty($settings['school_phone']))
+                            Contact :- {{ $settings['school_phone'] }}
+                        @endif
                     </div>
                 @endif
 
@@ -49,7 +51,9 @@
                 {{-- Dise code --}}
                 @if (in_array('dise_code', $certificateTemplate->fields))
                     <div {!! $style['dise_code'] ?? '' !!}>
-                        {{ $settings['dise_code'] ?? '' }}
+                        @if (!empty($settings['dise_code']))
+                            Dise code :- {{ $settings['dise_code'] }}
+                        @endif
                     </div>
                 @endif
 
