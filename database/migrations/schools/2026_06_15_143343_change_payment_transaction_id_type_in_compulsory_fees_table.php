@@ -11,10 +11,22 @@ return new class extends Migration
      */
     public function up(): void
     {
-        Schema::table('compulsory_fees', function (Blueprint $table) {
-            //
-                $table->string('payment_transaction_id')->nullable()->change();
+        $connection = Schema::getConnection();
+        $foreignKeys = $connection->select(
+            "SELECT CONSTRAINT_NAME
+             FROM information_schema.KEY_COLUMN_USAGE
+             WHERE TABLE_SCHEMA = ?
+               AND TABLE_NAME = 'compulsory_fees'
+               AND COLUMN_NAME = 'payment_transaction_id'
+               AND REFERENCED_TABLE_NAME IS NOT NULL",
+            [$connection->getDatabaseName()]
+        );
 
+        Schema::table('compulsory_fees', function (Blueprint $table) use ($foreignKeys) {
+            foreach ($foreignKeys as $foreignKey) {
+                $table->dropForeign($foreignKey->CONSTRAINT_NAME);
+            }
+            $table->string('payment_transaction_id')->nullable()->change();
         });
     }
 
@@ -24,9 +36,7 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('compulsory_fees', function (Blueprint $table) {
-            //
-                $table->bigInteger('payment_transaction_id')->nullable()->change();
-
+            $table->unsignedBigInteger('payment_transaction_id')->nullable()->change();
         });
     }
 };
