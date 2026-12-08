@@ -22,10 +22,15 @@ return new class extends Migration
             [$connection->getDatabaseName()]
         );
 
-        Schema::table('compulsory_fees', function (Blueprint $table) use ($foreignKeys) {
-            foreach ($foreignKeys as $foreignKey) {
-                $table->dropForeign($foreignKey->CONSTRAINT_NAME);
-            }
+        if (!empty($foreignKeys)) {
+            Schema::table('compulsory_fees', function (Blueprint $table) use ($foreignKeys) {
+                foreach ($foreignKeys as $foreignKey) {
+                    $table->dropForeign($foreignKey->CONSTRAINT_NAME);
+                }
+            });
+        }
+
+        Schema::table('compulsory_fees', function (Blueprint $table) {
             $table->string('payment_transaction_id')->nullable()->change();
         });
     }
