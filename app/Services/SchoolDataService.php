@@ -423,7 +423,8 @@ class SchoolDataService {
             ...self::permission('reminder'),
             ...self::permission('school-policy'),
             ...self::permission('student-pickup', ['verify-otp']),
-            ...self::permission('consent-form')
+            ...self::permission('consent-form'),
+            ...self::permission('staff-performance')
 
         ];
         $permissions = array_map(static function ($data) {
