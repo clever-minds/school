@@ -1,0 +1,850 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LCIS School ERP — संपूर्ण प्रशिक्षण वीडियो प्लेयर (हिन्दी)</title>
+  <style>
+    :root {
+      --bg: #07111d;
+      --panel: #0d1b2a;
+      --panel-2: #13263d;
+      --border: #1e3a5f;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #fe9f00;
+      --brand: #245a7f;
+      --brand-2: #006471;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at 15% 0%, #0d2742 0%, var(--bg) 55%);
+      color: var(--text);
+      font-family: "Nirmala UI", "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    body {
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 18px;
+      background: rgba(8, 20, 33, 0.96);
+      border-bottom: 1px solid var(--border);
+      gap: 10px;
+      flex-shrink: 0;
+      flex-wrap: wrap;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex-wrap: wrap; }
+    .brand-title { font-weight: 800; font-size: 16px; color: #fe9f00; letter-spacing: 0.2px; white-space: nowrap; }
+    .role-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .role-tab {
+      background: var(--panel-2);
+      color: #cbd5e1;
+      border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      font-family: inherit;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .role-tab:hover { border-color: var(--accent); color: #fff; }
+    .role-tab.active {
+      background: linear-gradient(135deg, #fe9f00, #e07b00);
+      border-color: #ffd166;
+      color: #111827;
+      font-weight: 800;
+      box-shadow: 0 0 12px rgba(254, 159, 0, 0.4);
+    }
+    .top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .btn {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      text-decoration: none;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .btn:hover { border-color: var(--accent); background: #18324f; }
+    .btn.primary { background: linear-gradient(135deg, var(--brand), var(--brand-2)); border-color: #38bdf8; font-weight: 600; }
+    .btn.active { background: #0c5679; border-color: var(--accent); color: #fff; }
+
+    .layout {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 315px;
+      gap: 14px;
+      padding: 12px 18px;
+      max-width: 1620px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .player-wrap {
+      display: flex;
+      flex-direction: column;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      overflow: hidden;
+      min-height: 0;
+      height: 100%;
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+    }
+
+    .stage {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: linear-gradient(135deg, #07111d, #0b243b);
+      overflow: hidden;
+      user-select: none;
+      display: grid;
+      grid-template-columns: 1fr 280px;
+      grid-template-rows: 38px 1fr auto;
+      gap: 8px;
+      padding: 8px 12px 10px;
+    }
+
+    .stage-header {
+      grid-column: 1 / -1;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(8, 20, 33, 0.92);
+      border: 1px solid #1e293b;
+      border-radius: 8px;
+      padding: 0 12px;
+      min-width: 0;
+    }
+    .stage-header-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .stage-badge {
+      background: #0c5679;
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 9px;
+      border-radius: 999px;
+      flex-shrink: 0;
+    }
+    .stage-title { font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .shot-frame {
+      position: relative;
+      border-radius: 10px;
+      overflow: hidden;
+      border: 2px solid #334155;
+      background: #0f172a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 0;
+      min-width: 0;
+    }
+    .shot-frame img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      display: block;
+    }
+
+    .intro-card {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(135deg, #0b1929, #0c4461);
+      padding: 28px 34px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      z-index: 4;
+    }
+    .intro-card.hidden { display: none; }
+    .intro-pill {
+      display: inline-block;
+      align-self: flex-start;
+      background: #56cc99;
+      color: #0f172a;
+      font-size: 12px;
+      font-weight: 800;
+      padding: 4px 12px;
+      border-radius: 999px;
+    }
+
+    .highlight-box {
+      position: absolute;
+      border: 3px solid #fe9f00;
+      background: rgba(254, 159, 0, 0.10);
+      border-radius: 8px;
+      box-shadow: 0 0 0 3px rgba(254, 159, 0, 0.25), 0 0 18px rgba(254, 159, 0, 0.45);
+      pointer-events: none;
+      transition: all 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 5;
+      animation: pulseBox 1.6s ease-in-out infinite;
+    }
+    .highlight-box.hidden { opacity: 0; }
+    @keyframes pulseBox {
+      0%, 100% { box-shadow: 0 0 0 2px rgba(254,159,0,0.28), 0 0 14px rgba(254,159,0,0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(254,159,0,0.12), 0 0 24px rgba(254,159,0,0.75); }
+    }
+
+    .sim-cursor {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      z-index: 6;
+      pointer-events: none;
+      transition: left 0.55s cubic-bezier(0.22, 1, 0.36, 1), top 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .sim-cursor.hidden { opacity: 0; }
+    .cursor-ripple {
+      position: absolute;
+      left: -8px;
+      top: -8px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid var(--accent);
+      animation: ripple 1s ease-out infinite;
+    }
+    @keyframes ripple {
+      0% { transform: scale(0.5); opacity: 0.95; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    .guide-panel {
+      background: #0d1b2a;
+      border: 1px solid #1e3a5f;
+      border-radius: 10px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .guide-head {
+      background: linear-gradient(90deg, #0c5679, #0e7490);
+      padding: 7px 11px;
+      font-size: 12.5px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+    .guide-steps {
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex: 1;
+      overflow-y: auto;
+    }
+    .guide-step {
+      background: #13263d;
+      border: 1px solid #274c77;
+      border-left: 3px solid #38bdf8;
+      border-radius: 7px;
+      padding: 7px 9px;
+      font-size: 12px;
+      line-height: 1.4;
+    }
+    .guide-foot {
+      margin: 0 8px 8px;
+      padding: 6px 8px;
+      border-radius: 7px;
+      background: #0a1929;
+      border: 1px solid #22c55e;
+      font-size: 11px;
+      color: #86efac;
+      flex-shrink: 0;
+    }
+
+    .subtitle-overlay {
+      grid-column: 1 / -1;
+      background: rgba(11, 23, 38, 0.95);
+      border: 1px solid #1e3a5f;
+      border-left: 5px solid var(--accent);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: clamp(12px, 1.15vw, 15px);
+      line-height: 1.45;
+      color: #f8fafc;
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+    }
+    .subtitle-overlay.hidden { display: none; }
+
+    .start-overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(7, 17, 29, 0.72);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      z-index: 20;
+      backdrop-filter: blur(3px);
+      cursor: pointer;
+    }
+    .start-overlay.hidden { display: none; }
+    .big-play {
+      width: 72px;
+      height: 72px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #0ea5e9, #0c5679);
+      border: 3px solid #bae6fd;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 28px;
+      color: #fff;
+      box-shadow: 0 0 36px rgba(56, 189, 248, 0.55);
+    }
+
+    .controls {
+      padding: 8px 14px 10px;
+      background: #091523;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      flex-shrink: 0;
+    }
+    .scrubber-row { display: flex; align-items: center; gap: 10px; }
+    .scrubber {
+      position: relative;
+      flex: 1;
+      height: 7px;
+      background: #1e293b;
+      border-radius: 999px;
+      cursor: pointer;
+      overflow: hidden;
+    }
+    .scrubber-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #0ea5e9, #38bdf8);
+      border-radius: 999px;
+    }
+    .time-txt {
+      font-size: 12px;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+      min-width: 86px;
+      text-align: right;
+    }
+    .ctrl-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+    .ctrl-group { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    select.ctrl-sel {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 5px 8px;
+      border-radius: 7px;
+      font-size: 11.5px;
+      font-family: inherit;
+      max-width: 210px;
+    }
+    .voice-pill {
+      font-size: 11px;
+      color: #86efac;
+      background: rgba(21, 128, 61, 0.22);
+      border: 1px solid rgba(34, 197, 94, 0.35);
+      padding: 4px 8px;
+      border-radius: 6px;
+      max-width: 230px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .playlist {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      height: 100%;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .playlist h2 { margin: 0 0 2px; font-size: 14.5px; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+    .chap-item {
+      padding: 8px 10px;
+      border-radius: 9px;
+      border: 1px solid #1e293b;
+      background: #0f2033;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .chap-item:hover { border-color: var(--accent); background: #142a42; }
+    .chap-item.active {
+      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(12, 86, 121, 0.55), rgba(14, 116, 144, 0.35));
+    }
+    .chap-top { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--accent); font-weight: 700; margin-bottom: 2px; }
+    .chap-title { font-size: 12px; font-weight: 700; line-height: 1.35; }
+
+    @media (max-width: 980px) {
+      body { height: auto; overflow: auto; }
+      .layout { grid-template-columns: 1fr; height: auto; }
+      .player-wrap { height: auto; }
+      .stage { aspect-ratio: 16 / 10; grid-template-columns: 1fr; grid-template-rows: 36px 1fr auto auto; }
+      .guide-panel { max-height: 160px; }
+      .playlist { max-height: 420px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-title">LCIS School ERP ट्रेनिंग</span>
+      <div class="role-tabs" id="roleTabs"></div>
+    </div>
+    <div class="top-actions">
+      <a class="btn" id="btnMp4Download" href="../training_videos/01_Super_Admin_All_Modules_Training_Hindi.mp4" download>⬇ MP4 डाउनलोड</a>
+      <a class="btn primary" href="../login">🚀 लाइव सिस्टम खोलें</a>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="player-wrap">
+      <div class="stage" id="stage">
+        <div class="stage-header">
+          <div class="stage-header-left">
+            <span class="stage-badge" id="stageBadge">परिचय</span>
+            <span class="stage-title" id="stageTitle">प्रशिक्षण वीडियो</span>
+          </div>
+          <span style="font-size:11.5px;color:#7dd3fc;font-weight:600;" id="stepProg">स्टेप 1 / 1</span>
+        </div>
+
+        <div class="shot-frame" id="shotFrame">
+          <img id="shotImg" src="" alt="Live UI Screen" />
+          <div class="intro-card" id="introCard">
+            <span class="intro-pill">LCIS School ERP • हिन्दी लाइव ट्रेनिंग</span>
+            <h2 id="introHeading" style="margin:0;font-size:22px;line-height:1.35;"></h2>
+            <p id="introSub" style="margin:0;color:#bae6fd;font-size:13.5px;line-height:1.55;"></p>
+          </div>
+          <div class="highlight-box hidden" id="highlightBox"></div>
+          <div class="sim-cursor hidden" id="simCursor">
+            <div class="cursor-ripple"></div>
+            <svg viewBox="0 0 24 24" width="24" height="24">
+              <path d="M4 2 L4 20 L9 15 L13 22 L16 20.5 L12 13.5 L19 13.5 Z" fill="#ffffff" stroke="#0f172a" stroke-width="1.8"/>
+            </svg>
+          </div>
+        </div>
+
+        <aside class="guide-panel">
+          <div class="guide-head">लाइन-बाय-लाइन मुख्य चरण (Steps)</div>
+          <div class="guide-steps" id="guideSteps"></div>
+          <div class="guide-foot">वास्तविक पैनल स्क्रीन, सभी विकल्प एवं ऑटो-ईमेल जानकारी</div>
+        </aside>
+
+        <div class="subtitle-overlay" id="subtitleBox"></div>
+
+        <div class="start-overlay" id="startOverlay">
+          <div class="big-play">▶</div>
+          <div style="font-size:18px;font-weight:700;">प्रशिक्षण वीडियो चलाएँ (हिन्दी आवाज़ के साथ)</div>
+          <div style="font-size:12.5px;color:#cbd5e1;">सभी साइडबार फ़ीचर्स • ऑटो-क्रिएशन • ईमेल व Spam फ़ोल्डर जानकारी</div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <div class="scrubber-row">
+          <div class="scrubber" id="scrubber"><div class="scrubber-fill" id="scrubberFill"></div></div>
+          <div class="time-txt" id="timeTxt">00:00 / 00:00</div>
+        </div>
+        <div class="ctrl-row">
+          <div class="ctrl-group">
+            <button class="btn primary" id="btnPlay">▶ चलाएँ</button>
+            <button class="btn" id="btnPrev">⏮ पिछला</button>
+            <button class="btn" id="btnNext">अगला ⏭</button>
+            <button class="btn active" id="btnVoice">🔊 आवाज़ चालू</button>
+            <button class="btn active" id="btnCC">💬 सबटायटल</button>
+          </div>
+          <div class="ctrl-group">
+            <select class="ctrl-sel" id="voiceSelect" title="Voice">
+              <option value="__mp3__">🎙️ Studio Hindi (Swara Neural)</option>
+            </select>
+            <select class="ctrl-sel" id="speedSelect" title="Speed">
+              <option value="0.9">0.9x</option>
+              <option value="1" selected>1.0x</option>
+              <option value="1.15">1.15x</option>
+            </select>
+            <span class="voice-pill" id="voiceStatus">Studio Hindi Audio तैयार है</span>
+            <button class="btn" id="btnFs">⛶ फ़ुलस्क्रीन</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="playlist">
+      <h2>सभी स्टेप्स (Line by Line) <span style="font-size:11.5px;color:#94a3b8;" id="chapCounter">1 / 1</span></h2>
+      <div id="playlistItems"></div>
+    </aside>
+  </main>
+
+  <script>
+    const DATASETS = {"super_admin": {"tab_label": "👑 Super Admin (सभी साइडबार फ़ीचर्स)", "mp4_link": "../training_videos/01_Super_Admin_All_Modules_Training_Hindi.mp4", "intro_heading": "Super Admin — कहाँ क्लिक करें, कौन-सा फ़ॉर्म क्या करता है (पूरी हिन्दी गाइड)", "intro_sub": "वेबसाइट और लॉगिन से लेकर हर साइडबार मेन्यू की साफ़ पहचान: School Register Form fields बनाम Manage Schools, ऑटो वेलकम ईमेल (Spam जाँच), School Audit, Teacher Interview, Settings और Backup।", "outro_heading": "धन्यवाद! Super Admin पैनल का प्रशिक्षण पूरा हुआ", "outro_sub": "अब आपको बिल्कुल साफ़ पता है कि कौन-सा फ़ॉर्म कहाँ खुलता है और हर बटन दबाने पर क्या होता है।", "scenes": [{"type": "intro", "badge": "परिचय", "title": "Super Admin — हर मेन्यू और फ़ॉर्म की साफ़ पहचान", "dur": 18.88, "steps": ["1. हर वीडियो में साफ़ बताया गया है: बाएँ साइडबार में कहाँ क्लिक करें और कौन-सा फ़ॉर्म किस काम का है", "2. नया स्कूल बनाने वाला मुख्य फ़ॉर्म कहाँ है व अपने-आप जाने वाला वेलकम ईमेल (Spam जाँच सहित)", "3. स्कूल सुधार, ऑडिट, टीचर भर्ती, सेटिंग्स, बैकअप और गतिविधि लॉग की पूरी जानकारी"], "text": "नमस्ते! इस वीडियो में हम सुपर एडमिन पैनल के हर मेन्यू को असली स्क्रीन पर समझेंगे। हर स्क्रीन पर आपको साफ़ बताया जाएगा कि बाएँ साइडबार में कहाँ क्लिक करना है, कौन-सा फ़ॉर्म किस काम का है और बटन दबाने पर क्या होता है।", "speechEn": "Namaste! Is video mein hum Super Admin panel ke har menu ko asli screen par samjhenge.", "audio": "audio/super_admin/scene_01.mp3"}, {"img": "shots/sa_live_landing_login.png", "badge": "01. वेबसाइट व लॉगिन", "title": "मुख्य वेबसाइट से Super Admin लॉगिन पेज कहाँ और कैसे खोलें", "dur": 25.12, "box": [648, 55, 616, 650], "steps": ["1. सबसे पहले वेबसाइट खोलें — ऊपर दाएँ कोने में ऑरेंज 'Login' बटन और नीचे 'Register Your School' बटन दिखता है", "2. 'Login' बटन दबाते ही लॉगिन फ़ॉर्म खुलता है: इसमें Email, Password और School Code के तीन बॉक्स हैं", "3. Super Admin लॉगिन के लिए 'School Code' बॉक्स बिल्कुल खाली छोड़ें; पासवर्ड भूलने पर 'Forgot password?' दबाएँ (मेल Spam फ़ोल्डर में भी जा सकता है)"], "text": "सबसे पहले मुख्य वेबसाइट खुलती है। ऊपर दाएँ कोने में ऑरेंज रंग का Login बटन दबाने पर यह लॉगिन फ़ॉर्म आता है। इसमें ईमेल, पासवर्ड और स्कूल कोड के तीन बॉक्स होते हैं। चूँकि आप सुपर एडमिन हैं, इसलिए स्कूल कोड वाला बॉक्स खाली छोड़कर केवल अपना ईमेल और पासवर्ड डालकर लॉगिन करें।", "speechEn": "Sabse pehle mukhya website khulti hai.", "audio": "audio/super_admin/scene_02.mp3"}, {"img": "shots/sup_02_dashboard_email.png", "badge": "02. डैशबोर्ड व खोज", "title": "Dashboard पर आँकड़े और बाएँ Sidebar का Search Menu उपयोग करना", "dur": 21.35, "box": [290, 145, 965, 130], "steps": ["1. लॉगिन होते ही सबसे पहले Dashboard खुलता है — यहाँ कुल स्कूल, चालू स्कूल, बंद स्कूल और कुल पैकेज दिखते हैं", "2. नीचे दाएँ 'Schools' कार्ड में हर स्कूल का नाम और उसके स्कूल एडमिन का नाम दिखता है", "3. बाएँ ऊपर बने 'Search Menu' बॉक्स में किसी भी मेन्यू का नाम लिखकर उसे तुरंत ढूँढ सकते हैं"], "text": "सुपर एडमिन लॉगिन के बाद सबसे पहली स्क्रीन Dashboard दिखती है। यहाँ कुल स्कूल, सक्रिय स्कूल और नीचे स्कूल व उनके एडमिन की सूची दिखती है। बाएँ साइडबार में सबसे ऊपर Search Menu बॉक्स है, जहाँ नाम लिखकर आप कोई भी विकल्प तुरंत खोज सकते हैं।", "speechEn": "Login ke baad Dashboard dikhta hai.", "audio": "audio/super_admin/scene_03.mp3"}, {"img": "shots/ca_02_custom_fields.png", "badge": "03. फ़ॉर्म फ़ील्ड्स क्या हैं", "title": "Schools → School Register Form fields (स्कूल फ़ॉर्म के अतिरिक्त खाने बनाना)", "dur": 28.02, "box": [280, 140, 975, 290], "steps": ["1. बाएँ साइडबार में 'Schools' पर क्लिक करें → उसके अंदर पहला विकल्प 'School Register Form fields' खोलें", "2. ध्यान दें: यह नया स्कूल जोड़ने का फ़ॉर्म नहीं है! यहाँ से आप यह तय करते हैं कि नया स्कूल बनाते समय कौन-से अतिरिक्त बॉक्स (जैसे Board Name, UDISE Code) फ़ॉर्म में दिखें", "3. ऊपर फ़ॉर्म से नया बॉक्स जोड़कर Submit करें; नीचे सूची से उसे सुधारें (Edit), कचरे (Trash) में डालें या वापस लाएँ"], "text": "बाएँ साइडबार में Schools पर क्लिक करने पर पहला विकल्प School Register Form fields मिलता है। ध्यान रहे, यह नया स्कूल बनाने का पेज नहीं है — बल्कि यहाँ से आप यह तय करते हैं कि स्कूल रजिस्ट्रेशन फ़ॉर्म में नाम और पते के अलावा बोर्ड या यूडाइस कोड जैसे कौन-से अतिरिक्त बॉक्स दिखने चाहिए। नीचे की सूची से आप उन बॉक्स को बदल या हटा भी सकते हैं।", "speechEn": "Schools ke andar pehla vikalp School Register Form fields hai.", "audio": "audio/super_admin/scene_04.mp3"}, {"img": "shots/ca_03_school_create.png", "badge": "04. नया स्कूल फ़ॉर्म कहाँ है", "title": "Schools → Manage Schools के अंदर 'Create Schools' (नया स्कूल बनाने का असली फ़ॉर्म)", "dur": 28.69, "box": [280, 310, 975, 465], "steps": ["1. असली नया स्कूल बनाने के लिए बाएँ साइडबार में Schools → 'Manage Schools' पर क्लिक करें", "2. पेज के बीच में 'Create Schools' फ़ॉर्म खुलता है — ऊपर वाला नीला बॉक्स केवल एक बार डेमो स्कूल टेस्टिंग के लिए है", "3. Name में स्कूल का नाम, Logo, School Email (इसी ईमेल से एडमिन लॉगिन करेगा), School Phone (शुरुआती पासवर्ड), Tagline, Address और School Code Prefix भरकर ऑरेंज 'Submit' दबाएँ"], "text": "अब असली नया स्कूल बनाने के लिए बाएँ साइडबार में Schools पर जाकर दूसरे विकल्प Manage Schools पर क्लिक करें। यहाँ ऊपर नीला बॉक्स केवल टेस्ट डेमो स्कूल के लिए है, और ठीक नीचे Create Schools नाम का असली स्कूल बनाने वाला फ़ॉर्म खुलता है। इसमें स्कूल का नाम, लोगो, ईमेल, फ़ोन नंबर, पता और स्कूल कोड प्रिफ़िक्स भरकर ऑरेंज Submit बटन दबाएँ।", "speechEn": "Asli naya school banane ke liye Schools mein Manage Schools kholein.", "audio": "audio/super_admin/scene_05.mp3"}, {"img": "shots/ca_04_auto_db_email.png", "badge": "05. ऑटो खाता व वेलकम मेल", "title": "Submit दबाते ही क्या होता है — अपने-आप स्कूल पैनल व वेलकम ईमेल (Spam जाँच सहित)", "dur": 27.3, "box": [12, 540, 1256, 248], "steps": ["1. Submit दबाते ही सिस्टम अपने-आप उस नए स्कूल का पूरा खाता, शुरुआती सेटिंग और एडमिन लॉगिन तैयार कर देता है", "2. तुरंत स्कूल ईमेल पर लॉगिन लिंक, ईमेल वेरिफ़ाई बटन और शुरुआती पासवर्ड (स्कूल फ़ोन नंबर) वाला वेलकम ईमेल जाता है", "3. महत्वपूर्ण: स्कूल एडमिन को बताएँ कि अगर वेलकम ईमेल Inbox में न दिखे, तो Gmail का Spam / Junk फ़ोल्डर ज़रूर चेक करें और Not Spam मार्क करें!"], "text": "Create Schools फ़ॉर्म पर Submit दबाने से पहले System Settings की Email Configuration वेरिफ़ाई होनी चाहिए। Submit करते ही नए स्कूल का पूरा पैनल और एडमिन अकाउंट अपने-आप तैयार होकर स्कूल की ईमेल पर वेलकम मेल भेज देता है। कई बार यह मेल Inbox की जगह Spam या Junk फ़ोल्डर में चला जाता है, इसलिए एडमिन से Spam फ़ोल्डर ज़रूर चेक करने को कहें।", "speechEn": "Submit karte hi naye school ka poora khata aur welcome email apne-aap jata hai.", "audio": "audio/super_admin/scene_06.mp3"}, {"img": "shots/ca_05_school_list_crud.png", "badge": "06. बने हुए स्कूल संभालना", "title": "Manage Schools के नीचे 'List Schools' — Edit, Manage Admin व Login As School", "dur": 28.81, "box": [648, 55, 616, 650], "steps": ["1. Manage Schools पेज पर थोड़ा नीचे स्क्रॉल करने पर 'List Schools' तालिका दिखती है जहाँ सभी बने हुए स्कूल हैं", "2. किसी स्कूल के आगे Action (तीन बिंदु) बटन से आप उसे Edit कर सकते हैं, सक्रिय/बंद कर सकते हैं या 'Login As School' से बिना पासवर्ड उसके पैनल में जा सकते हैं", "3. 'Manage Admin' पॉप-अप से एडमिन का पासवर्ड रीसेट करें, ईमेल दोबारा भेजें (Spam जाँचें) या मैनुअल वेरिफ़ाई करें; ज़रूरत पर Trash व Restore भी करें"], "text": "Manage Schools वाले इसी पेज पर थोड़ा नीचे जाने पर List Schools की तालिका दिखती है। यहाँ हर स्कूल के सामने तीन बिंदुओं वाला Action बटन है, जिसे दबाकर आप स्कूल का विवरण बदल सकते हैं, Admin को बंद या चालू कर सकते हैं, Manage Admin पॉप-अप से पासवर्ड रीसेट या वेरिफ़िकेशन मेल दोबारा भेज सकते हैं, और Login As School दबाकर सीधे उस स्कूल के अंदर जा सकते हैं।", "speechEn": "List Schools mein har school ke Action button se saare badlav hote hain.", "audio": "audio/super_admin/scene_07.mp3"}, {"img": "shots/ca_07_school_inquiry.png", "badge": "07. बाहर से आई पूछताछ", "title": "वेबसाइट से आई नई स्कूल इन्क्वायरी व Contact Inquiry देखना व जवाब देना", "dur": 22.09, "box": [12, 540, 1256, 248], "steps": ["1. जब कोई बाहर की वेबसाइट के 'Register Your School' या 'Contact' फ़ॉर्म को भरता है, तो वह पूछताछ यहाँ सूची में आती है", "2. स्कूल आवेदन को 'Approve' करते ही वह नया स्कूल अपने-आप तैयार होकर उन्हें लॉगिन ईमेल भेजता है", "3. 'Reject' करने पर कारण सहित सूचना ईमेल जाती है; दोनों ही ईमेल Spam फ़ोल्डर में आ सकते हैं"], "text": "बाहर की वेबसाइट पर अगर कोई स्कूल रजिस्टर करने या संपर्क करने का फ़ॉर्म भरता है, तो वह आवेदन साइडबार के Contact Inquiry और School Inquiries में दिखता है। यहाँ से आप स्कूल आवेदन को मंज़ूर या अस्वीकार कर सकते हैं, और दोनों ही स्थिति में आवेदक को तुरंत ईमेल चला जाता है।", "speechEn": "Bahar ki website se aaye aavedan Contact Inquiry aur School Inquiries mein dikhte hain.", "audio": "audio/super_admin/scene_08.mp3"}, {"img": "shots/sup_07_features_email_staff_contact.png", "badge": "08. Email Schools व Features", "title": "Email Schools (एक साथ सभी स्कूलों को मेल), Features व Staff Management", "dur": 24.57, "box": [260, 120, 990, 560], "steps": ["1. बाएँ साइडबार में 'Email Schools' पर क्लिक करने पर ऊपर दिख रहा ईमेल भेजने वाला पेज खुलता है", "2. Subject लिखें, 'Schools' बॉक्स में एक या सभी स्कूल चुनें, नीचे संदेश टाइप करके भेजें (यह बल्क मेल भी Spam में जा सकता है)", "3. साइडबार में 'Features' से वेबसाइट की विशेषताएँ देखें और 'Staff Management' से अपने केंद्रीय स्टाफ़ की भूमिकाएँ तय करें"], "text": "अगर आपको एक साथ कई या सभी स्कूलों को कोई नोटिस या सूचना भेजनी हो, तो बाएँ साइडबार में Email Schools पर क्लिक करें। यहाँ विषय लिखकर स्कूल चुनें और संदेश लिखकर भेज दें। इसके अलावा Features मेन्यू में सिस्टम की विशेषताएँ और Staff Management में केंद्रीय स्टाफ़ व उनकी अनुमतियाँ दिखती हैं।", "speechEn": "Ek saath sabhi schools ko mail bhejne ke liye Email Schools kholein.", "audio": "audio/super_admin/scene_09.mp3"}, {"img": "shots/ca_08_audit_categories_questions.png", "badge": "09. ऑडिट के प्रश्न बनाना", "title": "School Audit → Audit Categories व Audit Questions (ऑडिट की प्रश्न-सूची बनाना)", "dur": 23.58, "box": [275, 120, 980, 440], "steps": ["1. बाएँ साइडबार में 'School Audit' खोलें — इसमें 3 विकल्प हैं: Audit Categories, Audit Questions और School Audits", "2. पहले Audit Categories में जाँच के विषय जोड़ें (जैसे सुरक्षा, साफ़-सफ़ाई, पढ़ाई)", "3. फिर 'Audit Questions' में प्रश्न लिखें, श्रेणी व Active चुनें और नीचे सूची से किसी भी प्रश्न को Edit या Delete करें"], "text": "स्कूल की जाँच या ऑडिट शुरू करने से पहले सवाल तैयार करने होते हैं। इसके लिए बाएँ साइडबार में School Audit खोलकर पहले Audit Categories में जाँच के विषय जोड़ें, और फिर Audit Questions में आकर एक-एक प्रश्न बनाएँ। नीचे दी गई सूची से आप इन प्रश्नों को कभी भी सुधार या हटा सकते हैं।", "speechEn": "School Audit mein pehle Categories aur Audit Questions taiyar kiye jate hain.", "audio": "audio/super_admin/scene_10.mp3"}, {"img": "shots/ca_09_audit_create.png", "badge": "10. स्कूल को ऑडिट भेजना", "title": "School Audits → 'Create School Audit' (स्कूल, ऑडिटर व तारीख तय करना)", "dur": 24.59, "box": [280, 125, 975, 420], "steps": ["1. साइडबार में School Audit → 'School Audits' खोलें और ऊपर दाएँ ऑरेंज 'Create School Audit' बटन दबाएँ", "2. ऑडिट का नाम, किस स्कूल की जाँच करनी है, जाँच करने वाला ऑडिटर, आवृत्ति (Monthly/Yearly) और तारीख चुनें", "3. नीचे प्रश्न श्रेणियों पर टिक लगाकर Submit दबाते ही वह ऑडिट ऑडिटर के पैनल में पहुँच जाता है"], "text": "प्रश्न बनने के बाद किसी स्कूल की जाँच तय करने के लिए School Audits में जाएँ और ऊपर दाएँ Create School Audit बटन दबाएँ। यहाँ स्कूल चुनें, जाँच करने वाला ऑडिटर चुनें, तारीख भरें और नीचे उन प्रश्न श्रेणियों पर टिक लगाएँ जिनकी जाँच करनी है। सबमिट करते ही यह ऑडिट ऑडिटर को दिखने लगता है।", "speechEn": "Audit assign karne ke liye School Audits mein Create School Audit button dabayein.", "audio": "audio/super_admin/scene_11.mp3"}, {"img": "shots/ca_10_audit_conduct.png", "badge": "11. ऑडिट भरना व स्कोर", "title": "ऑडिट निरीक्षण फ़ॉर्म भरना — उत्तर, टिप्पणी, फ़ोटो प्रमाण व कुल स्कोर %", "dur": 18.78, "box": [280, 140, 975, 430], "steps": ["1. ऑडिटर स्कूल जाकर हर प्रश्न का उत्तर चुनता है, टिप्पणी लिखता है और ज़रूरत होने पर फ़ोटो अपलोड करता है", "2. ऑडिट सबमिट होते ही कुल प्रतिशत अंक अपने-आप निकलकर ऊपर पर्पल बॉक्स में दिखते हैं", "3. 'View School Audit' स्क्रीन पर हर उत्तर के सामने 'View' बटन दबाकर अपलोड की गई फ़ोटो भी देख सकते हैं"], "text": "जब ऑडिटर या एडमिन इस ऑडिट को भरकर सबमिट करते हैं, तो हर सवाल के उत्तर, टिप्पणी और अपलोड की गई फ़ोटो प्रमाण यहाँ सुरक्षित हो जाते हैं। सबमिट होते ही सिस्टम अपने-आप कुल स्कोर प्रतिशत निकालकर ऊपर बैंगनी कार्ड में दिखा देता है।", "speechEn": "Audit submit hote hi kul score pratishat aur uploaded photos yahan dikhte hain.", "audio": "audio/super_admin/scene_12.mp3"}, {"img": "shots/ca_11_audit_view_pdf_email.png", "badge": "12. ऑडिट PDF, ईमेल व तुलना", "title": "ऑडिट रिपोर्ट PDF डाउनलोड, 'Email PDF to School' और 'Compare Audits'", "dur": 25.93, "box": [12, 470, 1256, 315], "steps": ["1. View School Audit में सबसे ऊपर हरे 'Download PDF' से रिपोर्ट सेव करें और नीले 'Email PDF to School' से स्कूल को ईमेल भेजें", "2. School Audits की मुख्य सूची में 'Active' व 'Archived' टैब और 'Compare Audits' से दो ऑडिट की तुलना करें", "3. ध्यान दें: ऑडिट रिपोर्ट PDF का ईमेल भी स्कूल के Spam / Junk फ़ोल्डर में जा सकता है!"], "text": "ऑडिट रिपोर्ट देखने वाले पेज पर ऊपर दो बटन मिलते हैं — हरे बटन से रिपोर्ट PDF डाउनलोड करें और नीले बटन से यही रिपोर्ट PDF सीधे स्कूल को ईमेल कर दें। साथ ही School Audits सूची में Compare Audits बटन से आप दो तारीखों के ऑडिट की तुलना भी देख सकते हैं। भेजी गई रिपोर्ट मेल Spam फ़ोल्डर में भी जा सकती है।", "speechEn": "View School Audit par Download PDF aur Email PDF to School buttons milte hain.", "audio": "audio/super_admin/scene_13.mp3"}, {"img": "shots/ca_14_interview_list_assign.png", "badge": "13. टीचर भर्ती आवेदन कहाँ हैं", "title": "पब्लिक Career फ़ॉर्म (/careers) और साइडबार में 'Teacher Interview' आवेदन सूची", "dur": 25.12, "box": [280, 120, 975, 580], "steps": ["1. शिक्षक बनने के इच्छुक उम्मीदवार बाहर की वेबसाइट के 'Career' लिंक पर जाकर स्कूल चुनते हैं और रिज्यूमे अपलोड करके आवेदन करते हैं", "2. वे सारे आवेदन बाएँ साइडबार में 'Teacher Interview' → 'Teacher Interviews' के अंदर दिखते हैं", "3. सूची में दाएँ Action के नीले Eye बटन से पूरा आवेदन देखें या पीले बटन से किसी HR/शिक्षक को इंटरव्यू लेने के लिए असाइन करें"], "text": "टीचर भर्ती की शुरुआत वेबसाइट के Career पेज से होती है, जहाँ उम्मीदवार अपना स्कूल चुनकर रिज्यूमे के साथ आवेदन भेजते हैं। वे सारे आवेदन सुपर एडमिन के बाएँ साइडबार में Teacher Interview के अंदर दिखते हैं। यहाँ दाएँ नीले बटन से आवेदन देखें और पीले बटन से इंटरव्यू लेने वाले अधिकारी को चुनें।", "speechEn": "Website ke Career page se aaye shikshak aavedan Teacher Interview menu mein dikhte hain.", "audio": "audio/super_admin/scene_14.mp3"}, {"img": "shots/ca_15_interview_demo_emails.png", "badge": "14. इंटरव्यू व डेमो ईमेल", "title": "Application Details में इंटरव्यू व डेमो क्लास शेड्यूल करना (ऑटो ईमेल सहित)", "dur": 24.25, "box": [12, 470, 1256, 315], "steps": ["1. किसी आवेदन पर नीला Eye बटन दबाते ही 'Application Details' खुलता है — दाएँ हिस्से में 'Update Status' फ़ॉर्म है", "2. Status में 'Interview Scheduled' चुनकर तारीख, समय व पता भरें; या 'Demo Scheduled' चुनकर कक्षा, विषय व समय भरें", "3. Save करते ही उम्मीदवार को तुरंत आमंत्रण ईमेल जाता है — उन्हें मुख्य Inbox और Spam फ़ोल्डर दोनों देखने को कहें"], "text": "आवेदन की जानकारी खोलने पर दाईं तरफ़ Update Status बॉक्स मिलता है। यहाँ से आप स्टेटस बदलकर Interview Scheduled या Demo Scheduled चुन सकते हैं। तारीख़, समय और स्थान भरकर सेव करते ही उम्मीदवार को तुरंत आमंत्रण ईमेल पहुँच जाता है, और डेमो के बाद आप अंक व फ़ीडबैक भी दर्ज कर सकते हैं।", "speechEn": "Update Status se Interview ya Demo schedule karte hi ummeedwar ko email jata hai.", "audio": "audio/super_admin/scene_15.mp3"}, {"img": "shots/ca_17_doc_verify_emails.png", "badge": "15. कागज़ जाँच व रिजेक्ट मेल", "title": "Document Verification लिंक भेजना और कागज़ रिजेक्ट होने पर दोबारा अपलोड ईमेल", "dur": 21.78, "box": [12, 470, 1256, 315], "steps": ["1. डेमो पास होने पर Update Status में 'Document Verification' चुनें — उम्मीदवार को दस्तावेज़ अपलोड करने का सुरक्षित लिंक ईमेल होता है", "2. उम्मीदवार द्वारा अपलोड किए गए सभी कागज़ यहीं जाँचें और सही होने पर Approve करें", "3. किसी कागज़ में कमी हो तो कारण लिखकर Reject करें — उम्मीदवार को दोबारा अपलोड का ईमेल तुरंत जाता है (Spam फ़ोल्डर भी जाँचें)"], "text": "डेमो क्लास सफल होने पर स्टेटस को Document Verification करें। इससे उम्मीदवार को अपने प्रमाण-पत्र अपलोड करने का लिंक ईमेल हो जाता है। यदि कोई कागज़ अधूरा या गलत हो, तो कारण लिखकर रिजेक्ट करते ही उन्हें सुधार कर दोबारा अपलोड करने का ईमेल अपने-आप चला जाता है।", "speechEn": "Document Verification chunte hi upload link aur reject par re-upload email apne-aap jata hai.", "audio": "audio/super_admin/scene_16.mp3"}, {"img": "shots/ca_18_hired_offer_auto_teacher.png", "badge": "16. Hired व Offer Letter PDF", "title": "नियुक्ति (Hired) चुनने पर Offer Letter PDF ईमेल, प्रिंसिपल अलर्ट व टीचर लॉगिन", "dur": 23.34, "box": [12, 470, 1256, 315], "steps": ["1. कागज़ सत्यापन पूरा होने पर Update Status में 'Hired' चुनें और पद (Designation), सैलरी, जॉइनिंग डेट व स्कूल स्थान भरें", "2. Submit करते ही उम्मीदवार को 'Offer Letter PDF' ईमेल और स्कूल के प्रिंसिपल को नई नियुक्ति का अलर्ट ईमेल जाता है", "3. ऑफ़र स्वीकार करने पर नया शिक्षक खुद अपना पासवर्ड बनाकर Teacher पैनल में लॉगिन कर लेता है (Spam फ़ोल्डर अवश्य चेक करवाएँ)"], "text": "जब सभी दस्तावेज़ सत्यापित हो जाएँ, तो स्टेटस में Hired चुनकर पद, सैलरी और जॉइनिंग की तारीख़ भर दें। सेव करते ही उम्मीदवार को ऑफर लेटर की पीडीएफ ईमेल पर मिल जाती है और प्रिंसिपल को भी सूचना जाती है। ऑफ़र स्वीकार करते ही नया शिक्षक खुद अपना लॉगिन तैयार कर सकता है।", "speechEn": "Hired chunte hi Offer Letter PDF email ho jati hai aur naya teacher apna login bana sakta hai.", "audio": "audio/super_admin/scene_17.mp3"}, {"img": "shots/sup_15_system_settings_all.png", "badge": "17. System Settings", "title": "बाएँ साइडबार में System Settings — नाम, लोगो, ईमेल, भाषा व वेबसाइट पेजेस", "dur": 23.99, "box": [12, 160, 260, 440], "steps": ["1. बाएँ साइडबार में 'System Settings' खोलने पर App Settings, General Settings (नाम, लोगो, थीम रंग) व Language दिखते हैं", "2. सबसे महत्वपूर्ण: 'Email Configuration' व 'Email Template' यहीं हैं — यहीं से ईमेल भेजने की सेटिंग वेरिफ़ाई होती है", "3. नीचे Contact Us, About Us, Privacy Policy और Terms & Conditions के पब्लिक वेबसाइट पेजेस यहीं से बदल सकते हैं"], "text": "बाएँ साइडबार में नीचे System Settings मेन्यू के अंदर पूरे सिस्टम की मुख्य सेटिंग्स हैं। यहाँ General Settings से नाम, लोगो और रंग बदलें, Email Configuration से ईमेल सेवा सेट व वेरिफ़ाई करें, Email Template से मेल की भाषा बदलें, और Contact Us व About Us जैसे वेबसाइट पेजेस अपडेट करें।", "speechEn": "System Settings ke andar General, Email Configuration, Email Template aur website pages milte hain.", "audio": "audio/super_admin/scene_18.mp3"}, {"img": "shots/sup_16_update_backup_logs.png", "badge": "18. Backup व गतिविधि लॉग", "title": "Database Backup (बैकअप डाउनलोड) व School Activity Log (पूरा काम रिकॉर्ड)", "dur": 22.0, "box": [12, 55, 1256, 650], "steps": ["1. बाएँ साइडबार में 'Database Backup' पर जाकर कभी भी पूरे सिस्टम के डेटा की सुरक्षित बैकअप फ़ाइल बनाएँ और डाउनलोड करें", "2. 'School Activity Log' खोलें, ऊपर स्कूल चुनें और देखें कि किस स्टाफ़ ने किस तारीख़ को क्या जोड़ा, बदला या हटाया", "3. साइडबार के अंत में System Update, Documentation व Training Videos के विकल्प भी उपलब्ध हैं"], "text": "बाएँ साइडबार के नीचे हिस्से में Database Backup और School Activity Log बहुत उपयोगी विकल्प हैं। बैकअप से आप पूरे सिस्टम की सुरक्षित प्रतिलिपि अपने कंप्यूटर में डाउनलोड करके रख सकते हैं, और गतिविधि लॉग में स्कूल चुनकर हर छोटे-बड़े बदलाव का पूरा रिकॉर्ड देख सकते हैं।", "speechEn": "Database Backup aur School Activity Log se surakshit backup va poora kaam record dekhein.", "audio": "audio/super_admin/scene_19.mp3"}, {"type": "outro", "badge": "समापन", "title": "Super Admin प्रशिक्षण सफलतापूर्वक पूरा!", "dur": 12.54, "steps": ["1. हर साइडबार मेन्यू और कौन-सा फ़ॉर्म किस काम का है (Form fields बनाम Manage Schools) स्पष्ट समझा", "2. नया स्कूल बनने के बाद स्वतः अकाउंट व ईमेल (+ Spam जाँच) की प्रक्रिया समझी", "3. स्कूल ऑडिट, टीचर भर्ती, सिस्टम सेटिंग्स, बैकअप व गतिविधि लॉग का पूरा उपयोग सीखा"], "text": "बहुत बढ़िया! अब आप सुपर एडमिन पैनल के हर मेन्यू, हर फ़ॉर्म और सभी ईमेल व जांच कार्यों को बिना किसी उलझन के आसानी से संभाल सकते हैं।", "speechEn": "Bahut badhiya! Ab aap Super Admin panel ke har menu ko aasani se sambhal sakte hain.", "audio": "audio/super_admin/scene_20.mp3"}]}, "school_admin": {"tab_label": "🏛️ School Admin (सभी साइडबार फ़ीचर्स)", "mp4_link": "../training_videos/02_School_Admin_All_Modules_Training_Hindi.mp4", "intro_heading": "School Admin — कौन-सा मेन्यू कहाँ है और क्या करता है (पूरी हिन्दी गाइड)", "intro_sub": "School Code से लॉगिन, Dashboard, Academics सेटअप, Custom Fields बनाम Students Admission फ़ॉर्म, Excel अपलोड, Teacher KYC, टाइमटेबल, हाज़िरी, परीक्षा, फ़ीस, Manual UPI व सैलरी की साफ़ गाइड।", "outro_heading": "धन्यवाद! School Admin पैनल का प्रशिक्षण पूरा हुआ", "outro_sub": "अब आप अपने स्कूल पैनल के हर मेन्यू और फ़ॉर्म को सही जगह क्लिक करके आसानी से चला सकते हैं।", "scenes": [{"type": "intro", "badge": "परिचय", "title": "School Admin — हर मेन्यू व फ़ॉर्म की साफ़ पहचान", "dur": 14.56, "steps": ["1. लॉगिन में School Code कहाँ डालें और Dashboard पर क्या दिखता है", "2. कक्षा-विषय बनाना, प्रवेश फ़ॉर्म, Excel अपलोड, टीचर KYC व टाइमटेबल", "3. हाज़िरी, मॉर्निंग चेकलिस्ट, परीक्षा, फ़ीस, Manual UPI, सैलरी व प्रमाण-पत्र"], "text": "नमस्कार! इस वीडियो में हम स्कूल एडमिन पैनल के हर साइडबार मेन्यू को असली स्क्रीन पर देखेंगे और साफ़ समझेंगे कि किस काम के लिए कहाँ क्लिक करना है और किस फ़ॉर्म में क्या भरना है।", "speechEn": "Namaskar! Is video mein hum School Admin panel ke har sidebar menu ko asli screen par samjhenge.", "audio": "audio/school_admin/scene_01.mp3"}, {"img": "shots/sa2_01_login_dashboard.png", "badge": "01. लॉगिन व डैशबोर्ड", "title": "School Code से लॉगिन, Dashboard और बाएँ साइडबार का Student Pickup OTP", "dur": 21.37, "box": [290, 145, 965, 250], "steps": ["1. लॉगिन पेज पर ईमेल, पासवर्ड के साथ अपने स्कूल का कोड (जैसे LTA20251) ज़रूर डालें", "2. लॉगिन होते ही Dashboard पर कुल शिक्षक, छात्र, अभिभावक, कक्षाएँ, खर्च व आज की छुट्टियाँ दिखती हैं", "3. बाएँ साइडबार में Dashboard के ठीक नीचे 'Student Pickup' से अभिभावक का OTP जाँचकर छात्र सौंपते हैं"], "text": "स्कूल एडमिन को लॉगिन करते समय ईमेल और पासवर्ड के साथ तीसरे बॉक्स में अपना स्कूल कोड ज़रूर डालना होता है। अंदर आते ही डैशबोर्ड पर स्कूल के कुल शिक्षक, छात्र व कक्षाएँ दिखती हैं, और बाएँ साइडबार में ठीक नीचे Student Pickup व Academics के विकल्प मिलते हैं।", "speechEn": "School Admin ko login karte samay School Code zaroor daalna hota hai.", "audio": "audio/school_admin/scene_02.mp3"}, {"img": "shots/sa_02_academics.png", "badge": "02. कक्षा व शिक्षक सेटअप", "title": "Academics → पहले Medium/Section/Class बनाएँ, फिर Class Section & Teachers चुनें", "dur": 21.47, "box": [280, 140, 975, 480], "steps": ["1. बाएँ साइडबार में 'Academics' खोलें — छात्र प्रवेश से पहले Medium, Section, Subject व Class बनाना ज़रूरी है", "2. फिर 'Class Subject' से हर कक्षा के विषय जोड़ें और ऊपर दिख रहे 'Class Section & Teachers' पेज पर कक्षा टीचर व विषय टीचर असाइन करें", "3. इसी मेन्यू के अंत में 'Transfer & Promote Students' से छात्रों को अगली कक्षा में भेजें और 'Assign Roll No.' से रोल नंबर दें"], "text": "बाएँ साइडबार में Academics खोलने पर पढ़ाई से जुड़े सारे सेटअप मिलते हैं। नया छात्र जोड़ने से पहले यहीं से मीडियम, सेक्शन, विषय और कक्षाएँ बनाई जाती हैं। फिर Class Section & Teachers पेज पर हर कक्षा का क्लास टीचर और विषय टीचर सेट किया जाता है।", "speechEn": "Academics mein pehle Medium, Section, Subject, Class aur Class Teacher set kiye jate hain.", "audio": "audio/school_admin/scene_03.mp3"}, {"img": "shots/sa2_03_students_all.png", "badge": "03. छात्र प्रवेश फ़ॉर्म", "title": "Custom Fields बनाम Students (नया प्रवेश फ़ॉर्म, Bulk Excel, UID व पासवर्ड ईमेल)", "dur": 28.93, "box": [12, 540, 1256, 248], "steps": ["1. अगर छात्र प्रवेश फ़ॉर्म में अतिरिक्त बॉक्स (जैसे बस रूट) चाहिए, तो पहले साइडबार में 'Custom Fields' से जोड़ें", "2. असली नया छात्र जोड़ने के लिए 'Students' → 'Students Admission' खोलें; एक साथ कई छात्र चढ़ाने के लिए 'Add Bulk Data' से Excel फ़ाइल अपलोड करें", "3. 'Student Details' में सभी छात्रों की सूची व सुधार, 'UID No / Pen No' अपडेट और 'Parents Reset Password' से पासवर्ड रीसेट होता है (ईमेल Spam में भी जा सकता है)"], "text": "छात्रों से जुड़े कामों के लिए दो मेन्यू ध्यान रखें: प्रवेश फ़ॉर्म में नए बॉक्स जोड़ने हों तो Custom Fields में जाएँ, और असली छात्र प्रवेश या ऑनलाइन आवेदन मंज़ूरी के लिए Students मेन्यू खोलें। यहाँ Add Bulk Data से Excel अपलोड, Student Details से बदलाव और Parents Reset Password से अभिभावकों को ईमेल भेजा जाता है, जिसे वे Spam फ़ोल्डर में भी देख सकते हैं।", "speechEn": "Custom Fields se extra box aur Students menu se naya admission va bulk upload hota hai.", "audio": "audio/school_admin/scene_04.mp3"}, {"img": "shots/sa_04_staff_kyc.png", "badge": "04. टीचर KYC व छुट्टियाँ", "title": "Teacher → Teacher KYC (कागज़ सत्यापन), Staff Management व Staff Leave", "dur": 23.13, "box": [260, 140, 990, 480], "steps": ["1. बाएँ साइडबार में 'Teacher' खोलें — यहाँ से नया शिक्षक जोड़ें, Bulk Upload करें, और 'Teacher KYC' में कागज़ (ID, Address, Degree) जाँचें", "2. नीला Eye बटन दबाकर शिक्षक के दस्तावेज़ मंज़ूर या अस्वीकार करें; 'School Policies' से नियम प्रकाशित करें", "3. नीचे साइडबार में 'Staff Management' से भूमिका व स्टाफ़ जोड़ें और 'Staff Leave' से छुट्टी की अर्ज़ी मंज़ूर या रद्द करें"], "text": "बाएँ साइडबार में Teacher मेन्यू के भीतर Manage Teacher, Bulk Upload और Teacher KYC विकल्प मिलते हैं। Teacher KYC पेज पर आपको हर शिक्षक के पहचान और डिग्री दस्तावेज़ों की स्थिति दिखती है। नीचे Staff Leave से आप शिक्षकों और स्टाफ़ की छुट्टियों को स्वीकार या अस्वीकार कर सकते हैं।", "speechEn": "Teacher KYC se shikshakon ke dastavez check hote hain aur Staff Leave se chhuttiyan manzoor hoti hain.", "audio": "audio/school_admin/scene_05.mp3"}, {"img": "shots/sa_06_timetable_lessons.png", "badge": "05. टाइमटेबल व पाठ", "title": "Timetable, Holiday, Event, Subject Lesson और Student Assignment", "dur": 20.92, "box": [280, 140, 975, 420], "steps": ["1. बाएँ साइडबार में 'Timetable' → 'Create Timetable' से हर कक्षा के पीरियड सेट करें और 'Teacher Timetable' से शिक्षकवार चार्ट देखें", "2. ठीक नीचे 'Holiday' व 'Event' से छुट्टियाँ और स्कूल कार्यक्रम जोड़ें", "3. 'Subject Lesson' व 'Student Assignment' से पाठ व होमवर्क का विवरण और जमा फ़ाइलें देखें"], "text": "बाएँ साइडबार में Timetable खोलकर आप अपनी सभी कक्षाओं के सप्ताह भर के पीरियड बना सकते हैं और किसी भी शिक्षक का टाइमटेबल देख सकते हैं। इसके ठीक नीचे Holiday, Event, Subject Lesson और Student Assignment से छुट्टियाँ, कार्यक्रम और होमवर्क संभाले जाते हैं।", "speechEn": "Timetable se periods set karein aur neeche Holiday, Event va Lesson dekhein.", "audio": "audio/school_admin/scene_06.mp3"}, {"img": "shots/sa_05_attendance_morning.png", "badge": "06. हाज़िरी व चेकलिस्ट", "title": "Attendance, Staff Attendance और सुबह की Morning Checklist रिपोर्ट", "dur": 19.12, "box": [280, 140, 975, 420], "steps": ["1. बाएँ साइडबार में 'Attendance' → 'View Attendance' या 'Month Wise' से किसी भी कक्षा की रोज़ की व मासिक उपस्थिति देखें", "2. 'Staff Attendance' के अंदर 'All Staff Attendance' और 'Month-wise Attendance' से सभी शिक्षकों व स्टाफ़ की हाज़िरी जाँचें", "3. 'Morning Checklist' में ड्यूटी इंचार्ज द्वारा भरी गई सुबह की सुरक्षा व सफ़ाई जाँच सूची देखें व प्रिंट करें"], "text": "छात्रों की उपस्थिति जाँचने के लिए Attendance और शिक्षकों व कर्मचारियों की उपस्थिति के लिए Staff Attendance मेन्यू खोलें। यहीं साइडबार में Morning Checklist का विकल्प भी मिलता है, जहाँ सुबह 7 बजे की सुरक्षा और स्वच्छता रिपोर्ट देखी जाती है।", "speechEn": "Attendance, Staff Attendance aur Morning Checklist se haziri aur subah ki nirikshan report dekhein.", "audio": "audio/school_admin/scene_07.mp3"}, {"img": "shots/sa_07_exams_reports.png", "badge": "07. परीक्षा व परिणाम", "title": "Offline Exam, Online Exam (ऑनलाइन टेस्ट) और Student/Exam Reports", "dur": 24.13, "box": [260, 130, 990, 500], "steps": ["1. बाएँ साइडबार में 'Offline Exam' से परीक्षा बनाएँ, टाइमटेबल जारी करें, अंक व ग्रेड सेट करें और परीक्षा परिणाम देखें", "2. 'Online Exam' में कक्षा-विषय, समय (Minutes) व तारीख़ भरकर ऑनलाइन टेस्ट बनाएँ और 'Manage Questions' से प्रश्न जोड़ें", "3. ठीक नीचे 'Report' मेन्यू में 'Student Reports' और 'Exam Reports' से हर कक्षा का विस्तृत परिणाम डाउनलोड करें"], "text": "बाएँ साइडबार में Offline Exam और Online Exam नाम से दो अलग-अलग परीक्षा मेन्यू दिए गए हैं। यहाँ दिख रही Online Exam स्क्रीन में कक्षा, विषय, अवधि और तारीख़ डालकर ऑनलाइन परीक्षा बनाई जाती है। परीक्षा के बाद नीचे Report मेन्यू से छात्रों व परीक्षाओं की पूरी रिपोर्ट निकाली जाती है।", "speechEn": "Offline Exam aur Online Exam ke baad Report menu se pariksha parinam nikale jate hain.", "audio": "audio/school_admin/scene_08.mp3"}, {"img": "shots/sa_08_fees_payroll.png", "badge": "08. फ़ीस, UPI व सैलरी", "title": "Fees (फ़ीस व Manual UPI), Expense (खर्च), Payroll (सैलरी) व Performance", "dur": 26.25, "box": [260, 120, 990, 520], "steps": ["1. बाएँ साइडबार में 'Fees' खोलें — पहले Fees Type व Manage Fee सेट करें; 'Manual UPI Transactions' से अभिभावक की यूपीआई रसीद जाँचकर मंज़ूर करें", "2. 'Expense' मेन्यू से स्कूल के रोज़ के खर्च दर्ज करें और PDF/Excel सारांश निकालें", "3. 'Payroll' में 'Manage Payroll' से सैलरी बनाएँ व 'Performance Evaluation' से 10 मानकों के आधार पर बोनस जोड़ें"], "text": "पैसे और हिसाब के लिए बाएँ साइडबार में Fees, Expense और Payroll तीन मुख्य मेन्यू हैं। Fees के अंदर Manual UPI Transactions से आप अभिभावकों द्वारा भेजे गए यूपीआई भुगतान को तारीख़ या नाम से खोजकर मंज़ूर या अस्वीकार कर सकते हैं। इसी के नीचे Expense से खर्च और Payroll से सैलरी व परफ़ॉर्मेंस बोनस बनता है।", "speechEn": "Fees mein Manual UPI check karein, aur neeche Expense va Payroll se kharch va salary banayein.", "audio": "audio/school_admin/scene_09.mp3"}, {"img": "shots/sa2_09_certs_leave_settings.png", "badge": "09. प्रमाण-पत्र व सेटिंग्स", "title": "Certificate & ID Card, Notification, Announcement व System Settings", "dur": 23.7, "box": [260, 120, 990, 500], "steps": ["1. बाएँ साइडबार में 'Certificate & ID Card' खोलें — पहले टेम्पलेट बनाएँ, फिर छात्रों व स्टाफ़ के प्रमाण-पत्र व आईडी कार्ड जनरेट करें", "2. 'Notification' और 'Announcement' से पूरे स्कूल या चुनी हुई कक्षा को संदेश व सूचना भेजें; 'Gallery' में फ़ोटो जोड़ें", "3. सबसे नीचे 'System Settings' से स्कूल का नाम, सेशन वर्ष (Session Year), छुट्टी के नियम, ईमेल टेम्पलेट व वेबसाइट विवरण अपडेट करें"], "text": "बाएँ साइडबार के निचले हिस्से में Certificate & ID Card विकल्प से आप सर्टिफ़िकेट टेम्पलेट चुनकर छात्रों और स्टाफ़ के प्रमाण-पत्र व पहचान-पत्र एक क्लिक में तैयार कर सकते हैं। यहीं Notification व Announcement से संदेश भेजे जाते हैं, और सबसे नीचे System Settings से सेशन वर्ष व स्कूल सेटिंग्स बदलती हैं।", "speechEn": "Certificate & ID Card se praman-patra va ID card aur System Settings se school settings badalti hain.", "audio": "audio/school_admin/scene_10.mp3"}, {"type": "outro", "badge": "समापन", "title": "School Admin प्रशिक्षण सफलतापूर्वक पूरा!", "dur": 10.45, "steps": ["1. सही साइडबार क्रम समझा: Academics → Custom Fields → Students → Teacher", "2. Timetable, Attendance, Morning Checklist और Exams चलाना सीखा", "3. Fees, Manual UPI, Payroll, Certificates व School Settings की पूरी जानकारी ली"], "text": "बहुत बढ़िया! अब आप स्कूल एडमिन पैनल के हर मेन्यू और फ़ॉर्म को बिल्कुल सही जगह क्लिक करके आसानी से चला सकते हैं।", "speechEn": "Bahut badhiya! Ab aap School Admin panel ke har menu ko aasani se chala sakte hain.", "audio": "audio/school_admin/scene_11.mp3"}]}, "teacher": {"tab_label": "👨‍🏫 Teacher (सभी साइडबार फ़ीचर्स)", "mp4_link": "../training_videos/03_Teacher_All_Modules_Training_Hindi.mp4", "intro_heading": "Teacher Panel — कहाँ क्लिक करें और हर मॉड्यूल कैसे चलाएँ (हिन्दी)", "intro_sub": "School Code से लॉगिन, रोज़ Check-In दबाना, KYC दस्तावेज़ अपलोड, साप्ताहिक टाइमटेबल, छात्रों को होमवर्क व डायरी भेजना, ऑनलाइन परीक्षा और छुट्टी का आवेदन — हर क्लिक साफ़-साफ़।", "outro_heading": "धन्यवाद! Teacher Panel प्रशिक्षण पूरा हुआ", "outro_sub": "अब आप शिक्षक पैनल के हर मेन्यू का सही स्थान और उपयोग पूरी तरह समझ चुके हैं।", "scenes": [{"type": "intro", "badge": "परिचय", "title": "Teacher Panel — शिक्षकों के हर कार्य की साफ़ गाइड", "dur": 13.96, "steps": ["1. लॉगिन में School Code कहाँ डालें और Dashboard पर Check-In कहाँ दबाएँ", "2. KYC दस्तावेज़ कहाँ अपलोड करें, अपनी कक्षा व टाइमटेबल कैसे देखें", "3. होमवर्क, पाठ, डायरी, ऑनलाइन परीक्षा, हाज़िरी व छुट्टी का आवेदन"], "text": "नमस्कार शिक्षकों! इस प्रशिक्षण वीडियो में हम टीचर पैनल की असली स्क्रीन पर सीखेंगे कि बाएँ साइडबार में कौन-सा विकल्प कहाँ है और रोज़ के शिक्षण कार्य कैसे करने हैं।", "speechEn": "Namaskar shikshakon! Is video mein hum Teacher panel ki asli screen par sabhi vikalp seekhenge.", "audio": "audio/teacher/scene_01.mp3"}, {"img": "shots/tr_01_dashboard_attendance.png", "badge": "01. लॉगिन व Check-In", "title": "School Code से लॉगिन, Dashboard पर हरे 'Check In' बटन से अपनी हाज़िरी लगाना", "dur": 17.99, "box": [290, 195, 965, 110], "steps": ["1. लॉगिन पेज पर अपना ईमेल, पासवर्ड और तीसरे बॉक्स में स्कूल कोड डालें (लॉगिन ईमेल Spam फ़ोल्डर में भी जा सकता है)", "2. लॉगिन होते ही Dashboard पर सबसे ऊपर 'Staff Attendance' बॉक्स में हरा 'Check In' बटन दिखता है — स्कूल आने पर इसे दबाएँ", "3. ठीक नीचे Holiday, आज की Leaves और Student Gender का सारांश दिखता है"], "text": "टीचर को लॉगिन करते समय ईमेल और पासवर्ड के साथ अपना स्कूल कोड ज़रूर भरना है। अंदर आते ही डैशबोर्ड पर सबसे ऊपर स्टाफ़ अटेंडेंस बॉक्स में हरा Check In बटन मिलता है, जिसे दबाकर आप रोज़ अपनी उपस्थिति दर्ज करते हैं।", "speechEn": "Teacher login par School Code bharein aur Dashboard par Check In button dabayein.", "audio": "audio/teacher/scene_02.mp3"}, {"img": "shots/tr_02_class_kyc_pickup.png", "badge": "02. KYC कागज़ कहाँ भरें", "title": "साइडबार में 'KYC Documents' — पहचान, पता, मार्कशीट, डिग्री व अनुभव अपलोड", "dur": 22.6, "box": [280, 170, 975, 470], "steps": ["1. बाएँ साइडबार में तीसरे नंबर पर 'KYC Documents' पर क्लिक करें", "2. यहाँ 5 बॉक्स दिखते हैं: ID Proof, Address Proof, Latest Marksheet, Degree और Experience Letter", "3. हर बॉक्स में ऑरेंज 'Select' से फ़ाइल (PDF/JPG/PNG, 2MB तक) चुनें और नीचे 'Upload' दबाएँ; ऊपर 'Class Section' व 'Sent Notifications' भी दिखते हैं"], "text": "बाएँ साइडबार में तीसरे विकल्प KYC Documents पर क्लिक करते ही पांच अलग-अलग दस्तावेज़ अपलोड करने का फ़ॉर्म खुलता है। यहाँ ID Proof, Address Proof, Marksheet, Degree और Experience Letter में Select से फ़ाइल चुनकर Upload दबा दें, ताकि स्कूल एडमिन उन्हें सत्यापित कर सकें।", "speechEn": "Sidebar mein KYC Documents par click karke apne sabhi kagaz upload karein.", "audio": "audio/teacher/scene_03.mp3"}, {"img": "shots/tr_03_timetable_attendance.png", "badge": "03. मेरा टाइमटेबल", "title": "बाएँ साइडबार में 'Timetable' — सोमवार से रविवार तक के अपने पीरियड देखना", "dur": 16.74, "box": [290, 190, 960, 560], "steps": ["1. बाएँ साइडबार में 'Timetable' पर क्लिक करते ही 'View Teacher Timetable' खुलता है", "2. यहाँ सोमवार से रविवार तक हर समय के अनुसार आपकी कक्षा व विषय का पूरा चार्ट दिखता है", "3. इसके ठीक नीचे 'Holiday' पर क्लिक करके स्कूल की घोषित छुट्टियों का कैलेंडर देखें"], "text": "अपने साप्ताहिक पीरियड देखने के लिए बाएँ साइडबार में Timetable पर क्लिक करें। आपके सामने सोमवार से रविवार तक समय के साथ पूरा शेड्यूल खुल जाता है, और ठीक नीचे Holiday से छुट्टियों की सूची दिखती है।", "speechEn": "Sidebar mein Timetable click karte hi poora saptahik schedule khul jata hai.", "audio": "audio/teacher/scene_04.mp3"}, {"img": "shots/tr_04_lessons_assignments.png", "badge": "04. होमवर्क फ़ॉर्म कहाँ है", "title": "Student Assignment → Create Assignment (होमवर्क देना) व Submission जाँचना", "dur": 22.07, "box": [290, 210, 965, 515], "steps": ["1. बाएँ साइडबार में 'Student Assignment' खोलें — इसके अंदर 'Create Assignment' और 'Assignment Submission' दो विकल्प हैं", "2. Create Assignment फ़ॉर्म में Type, Class Section, Subject, Assignment Name, निर्देश, फ़ाइल/लिंक, Last Submission Date व Points भरकर 'Submit' दबाएँ", "3. छात्रों द्वारा काम जमा करने पर 'Assignment Submission' में जाकर कॉपी जाँचें और अंक दें"], "text": "छात्रों को होमवर्क देने के लिए बाएँ साइडबार में Student Assignment के अंदर Create Assignment खोलें। इस फ़ॉर्म में कक्षा, विषय, होमवर्क का नाम, अंतिम तारीख़ और अंक भरकर ऑरेंज Submit बटन दबाएँ। जमा हुए होमवर्क जाँचने के लिए ठीक नीचे Assignment Submission खोलें।", "speechEn": "Student Assignment mein Create Assignment se homework dein aur Submission se check karein.", "audio": "audio/teacher/scene_05.mp3"}, {"img": "shots/tr_05_exams.png", "badge": "05. ऑनलाइन टेस्ट व डायरी", "title": "Online Exam (ऑनलाइन टेस्ट) व छात्र को Diary (दैनिक डायरी संदेश) भेजना", "dur": 20.53, "box": [260, 130, 990, 520], "steps": ["1. बाएँ साइडबार में 'Online Exam' से ऑनलाइन टेस्ट, 'Manage Questions' व 'Add Bulk Questions' चलाएँ", "2. दैनिक डायरी भेजने के लिए 'Diary' पर क्लिक करें (नीचे दाएँ कोने में दिख रही स्क्रीन): श्रेणी, कक्षा, विषय और तारीख चुनें", "3. नीचे संदेश लिखकर दाईं सूची में छात्रों पर टिक लगाएँ और 'Submit' दबाते ही संदेश अभिभावकों तक पहुँच जाता है"], "text": "बाएँ साइडबार में Online Exam खोलकर आप छात्रों के लिए ऑनलाइन टेस्ट और प्रश्न जोड़ सकते हैं। वहीं किसी कक्षा या चुने हुए छात्रों के अभिभावकों को रोज़ की डायरी भेजने के लिए Diary विकल्प खोलें — श्रेणी, कक्षा व संदेश लिखें और Submit दबाएँ।", "speechEn": "Online Exam se test banayein aur Diary se chhatron ko dainik note bhejein.", "audio": "audio/teacher/scene_06.mp3"}, {"img": "shots/tr_06_comm_leave_interview.png", "badge": "06. छुट्टी, पाठ व हाज़िरी", "title": "Leave → Apply Leave (छुट्टी फ़ॉर्म), Subject Lesson (पाठ बनाना) व Attendance", "dur": 23.82, "box": [260, 130, 990, 520], "steps": ["1. अपनी छुट्टी माँगने के लिए बाएँ साइडबार में 'Leave' → 'Apply Leave' खोलें — Normal/Emergency चुनकर कारण व तारीख़ भरें और Submit करें", "2. विषय का अध्याय जोड़ने के लिए 'Subject Lesson' → 'Create Lesson' व 'Create Topic' में PDF या वीडियो फ़ाइल अपलोड करें", "3. छात्रों की हाज़िरी के लिए 'Attendance', अपनी हाज़िरी के लिए 'Staff Attendance → My Attendance', और कक्षा सूचना के लिए 'Announcement' खोलें"], "text": "जब आपको छुट्टी लेनी हो, तो बाएँ साइडबार में Leave पर जाकर Apply Leave खोलें, छुट्टी का प्रकार व तारीख़ भरकर Submit करें, और Leave Report में मंज़ूरी देखें। इसी तरह Subject Lesson से अध्याय अपलोड करें, Attendance से छात्रों की उपस्थिति देखें और My Attendance से अपनी रोज़ की हाज़िरी जाँचें।", "speechEn": "Leave mein Apply Leave se chhutti maangein, aur Subject Lesson va Attendance se path va haziri dekhein.", "audio": "audio/teacher/scene_07.mp3"}, {"type": "outro", "badge": "समापन", "title": "Teacher Panel प्रशिक्षण सफलतापूर्वक पूरा!", "dur": 9.23, "steps": ["1. Dashboard Check-In, KYC Documents और Timetable की सही जगह जानी", "2. Create Assignment (होमवर्क), Create Lesson (पाठ) और Diary चलाना सीखा", "3. Online Exam, Attendance व Apply Leave की पूरी प्रक्रिया समझी"], "text": "धन्यवाद! अब आपको टीचर पैनल के हर मेन्यू की सही जगह और उसका इस्तेमाल बिल्कुल साफ़ पता है।", "speechEn": "Dhanyawad! Ab aapko Teacher panel ke har menu ki sahi jagah aur upyog bilkul saaf pata hai.", "audio": "audio/teacher/scene_08.mp3"}]}, "staff": {"tab_label": "👷 Staff Roles (Principal, Auditor, HR, Duty, Clerk, Finance)", "mp4_link": "../training_videos/04_Staff_All_Roles_Training_Hindi.mp4", "intro_heading": "Staff Roles — हर पद के साइडबार मेन्यू की साफ़ पहचान (हिन्दी)", "intro_sub": "कॉमन स्टाफ़ लॉगिन व छुट्टी से लेकर Principal, Auditor (स्कूल ऑडिट), HR इंटरव्यूअर, Duty In-Charge (Morning Checklist), Admin Clerk और Finance/Accountant के हर मेन्यू व फ़ॉर्म की स्पष्ट गाइड।", "outro_heading": "धन्यवाद! सभी Staff भूमिकाओं का प्रशिक्षण पूरा हुआ", "outro_sub": "अब हर स्टाफ़ सदस्य अपने पद के अनुसार सही मेन्यू खोलकर सारा काम आसानी से कर सकते हैं।", "scenes": [{"type": "intro", "badge": "परिचय", "title": "Staff Roles — किस पद पर क्या मेन्यू दिखता है", "dur": 16.93, "steps": ["1. सभी स्टाफ़ का सामान्य लॉगिन, अपनी हाज़िरी व छुट्टी का फ़ॉर्म कहाँ मिलता है", "2. Principal, Auditor और HR / इंटरव्यूअर को उनके लॉगिन में क्या दिखता है", "3. Duty In-Charge (Morning Checklist), Admin Clerk और Finance / Accountant के मेन्यू"], "text": "नमस्कार! स्कूल में हर स्टाफ़ पद के हिसाब से बाएँ साइडबार में केवल उससे जुड़े विकल्प ही दिखते हैं। आइए एक-एक करके हर पद की असली स्क्रीन पर देखते हैं कि किस काम के लिए कहाँ क्लिक करना है।", "speechEn": "Namaskar! School mein har staff role ke hisab se alag sidebar menus dikhte hain.", "audio": "audio/staff/scene_01.mp3"}, {"img": "shots/st_01_login_attendance.png", "badge": "01. कॉमन स्टाफ़", "title": "सभी Staff के कॉमन कार्य — School Code लॉगिन, My Attendance व Apply Leave", "dur": 17.34, "box": [260, 130, 990, 520], "steps": ["1. लॉगिन पर अपना ईमेल, पासवर्ड और तीसरे बॉक्स में स्कूल कोड डालें (लॉगिन ईमेल Inbox न दिखे तो Spam फ़ोल्डर चेक करें)", "2. रोज़ अपनी हाज़िरी देखने के लिए बाएँ साइडबार में Staff Attendance → 'My Attendance' पर क्लिक करें", "3. छुट्टी के लिए साइडबार में 'Leave' → 'Apply Leave' फ़ॉर्म भरकर Submit करें व 'Leave Report' में स्थिति देखें"], "text": "चाहे आपका कोई भी स्टाफ़ पद हो, अपने स्कूल कोड से लॉगिन करने के बाद बाएँ साइडबार में दो कॉमन विकल्प हमेशा दिखते हैं — My Attendance से अपनी रोज़ की हाज़िरी देखना और Apply Leave फ़ॉर्म से छुट्टी का आवेदन करना।", "speechEn": "Apne School Code se login karne ke baad My Attendance aur Apply Leave hamesha milte hain.", "audio": "audio/staff/scene_02.mp3"}, {"img": "shots/st_02_principal.png", "badge": "02. Principal", "title": "Principal पैनल — डैशबोर्ड निगरानी, स्टाफ़ छुट्टियाँ व Performance Evaluation", "dur": 19.19, "box": [290, 180, 960, 560], "steps": ["1. Principal लॉगिन में Dashboard पर ही स्कूल का वार्षिक खर्च, आज की छुट्टियाँ, उपस्थिति व घोषणाएँ दिखती हैं", "2. बाएँ साइडबार में 'Morning Checklist' से सुबह की जाँच, 'Staff Attendance' से सभी की हाज़िरी और 'Staff Leave' से छुट्टियाँ मंज़ूर करें", "3. 'Payroll → Performance Evaluation' में स्टाफ़ के 10 मानकों के अंक व 'Report' में परीक्षा परिणाम देखें"], "text": "प्रिंसिपल के लॉगिन में लगभग पूरे स्कूल की निगरानी के मेन्यू खुलते हैं। डैशबोर्ड पर ही खर्च और छुट्टियों का सार दिखता है, जबकि साइडबार में Morning Checklist, Staff Leave और Staff Performance Evaluation से आप पूरे स्टाफ़ का कार्य जाँच सकते हैं।", "speechEn": "Principal login mein poore school ke kharch, chhuttiyan aur staff performance dikhte hain.", "audio": "audio/staff/scene_03.mp3"}, {"img": "shots/ca_10_audit_conduct.png", "badge": "03. School Auditor", "title": "Auditor पैनल — School Audits खोलकर उत्तर, टिप्पणी व फ़ोटो प्रमाण सबमिट करना", "dur": 16.69, "box": [280, 140, 975, 430], "steps": ["1. Auditor लॉगिन में बाएँ साइडबार में 'School Audit' → 'School Audits' खोलें और असाइन किया गया स्कूल ऑडिट चुनें", "2. हर प्रश्न के आगे सही उत्तर चुनें, अपनी टिप्पणी (Remarks) लिखें और ज़रूरी फ़ोटो प्रमाण अपलोड करें", "3. ऑडिट सबमिट करते ही कुल प्रतिशत स्कोर अपने-आप बन जाता है, PDF डाउनलोड होती है व Super Admin को सूचना जाती है"], "text": "ऑडिटर अपने लॉगिन में बाएँ साइडबार से School Audits खोलकर उस स्कूल की प्रश्न-सूची भरते हैं। हर सवाल का उत्तर, रिमार्क और फ़ोटो जमा करके सबमिट करते ही सिस्टम अपने-आप कुल स्कोर प्रतिशत तैयार कर देता है।", "speechEn": "Auditor apne login mein School Audits kholkar prashn-soochi va photo jama karte hain.", "audio": "audio/staff/scene_04.mp3"}, {"img": "shots/st_04_hr_interviewer.png", "badge": "04. HR / Interviewer", "title": "HR / इंटरव्यूअर — Teacher Interviews खोलकर इंटरव्यू/डेमो शेड्यूल व फ़ीडबैक भरना", "dur": 20.49, "box": [260, 130, 990, 520], "steps": ["1. HR या इंटरव्यूअर लॉगिन में बाएँ साइडबार में 'Teacher Interviews' (या 'My Assigned Interviews') पर क्लिक करें", "2. उम्मीदवार के सामने नीला Eye बटन दबाकर 'Application Details' खोलें — दाएँ Update Status से इंटरव्यू या डेमो की तारीख़ भरें", "3. सेव करते ही उम्मीदवार को ईमेल जाता है (Spam फ़ोल्डर भी जाँचें); इंटरव्यू के बाद फ़ीडबैक अंक व PDF तैयार करें"], "text": "HR या इंटरव्यूअर को लॉगिन करने पर साइडबार में Teacher Interviews विकल्प दिखता है। सूची से किसी उम्मीदवार का विवरण खोलकर दाईं तरफ़ Update Status में इंटरव्यू या डेमो की तारीख़ सेव करते ही उन्हें ईमेल चला जाता है और आप अपना फ़ीडबैक दर्ज कर सकते हैं।", "speechEn": "HR login mein Teacher Interviews se interview ya demo schedule aur feedback bharte hain.", "audio": "audio/staff/scene_05.mp3"}, {"img": "shots/st_05_duty_incharge.png", "badge": "05. Duty In-Charge", "title": "Duty In-Charge — Morning Checklist खोलकर Sheet 1 व Sheet 2 भरना और PDF", "dur": 23.05, "box": [280, 320, 975, 410], "steps": ["1. Duty In-Charge लॉगिन में बाएँ साइडबार में दूसरे नंबर पर 'Morning Checklist' पर क्लिक करें और नया लॉग खोलें", "2. ऊपर तारीख़, दिन व सुबह 7:00 बजे का समय जाँचकर 'SHEET 1 (सुरक्षा व स्वच्छता)' और 'SHEET 2 (शिक्षक व सभा)' भरें", "3. नीचे दाएँ 'Submit Checklist' दबाकर सेव करें और 'Print Report' या 'Download PDF' से कॉपी निकाल लें"], "text": "ड्यूटी इंचार्ज लॉगिन करते ही बाएँ साइडबार में Morning Checklist का मुख्य मेन्यू दिखता है। इसे खोलने पर सुरक्षा, साफ़-सफ़ाई, प्रार्थना सभा और शिक्षकों की उपस्थिति वाले दो टैब मिलते हैं। सभी बिंदुओं का समय और स्थिति भरकर Submit Checklist दबाएँ और PDF या Print निकाल लें।", "speechEn": "Duty Incharge Morning Checklist mein Sheet 1 aur Sheet 2 bharkar Submit aur PDF nikalte hain.", "audio": "audio/staff/scene_06.mp3"}, {"img": "shots/st_06_admin_clerk.png", "badge": "06. Admin Clerk", "title": "Admin Clerk — Students (नया प्रवेश, बल्क Excel, UID/PEN) व Certificate/ID Card", "dur": 22.38, "box": [280, 160, 975, 520], "steps": ["1. Admin Clerk के बाएँ साइडबार में 'Students' खोलें — यहाँ Students Admission (नया प्रवेश फ़ॉर्म), Student Details (सूची), Add Bulk Data और UID/PEN हैं", "2. ऊपर दिख रहे क्लास सेक्शन, सेशन वर्ष या कैंपस फ़िल्टर से किसी भी छात्र की जानकारी तुरंत खोजें और सुधारें", "3. नीचे साइडबार में Certificate व ID Card से छात्रों के प्रमाण-पत्र और पहचान-पत्र तैयार करें"], "text": "एडमिन क्लर्क के लॉगिन में छात्र व दफ़्तरी काम के सारे मेन्यू दिखते हैं। बाएँ साइडबार में Students खोलकर आप नया प्रवेश कर सकते हैं, Excel से एक साथ छात्रों का डेटा चढ़ा सकते हैं, सूची से किसी छात्र का रिकॉर्ड सुधार सकते हैं और नीचे Certificate से प्रमाण-पत्र बना सकते हैं।", "speechEn": "Admin Clerk Students menu se pravesh, bulk upload, student details aur certificate banate hain.", "audio": "audio/staff/scene_07.mp3"}, {"img": "shots/st_07_finance_accountant.png", "badge": "07. Finance & Accountant", "title": "Finance Head & Accountant — Fees, Manual UPI जाँच, Expense व Payroll", "dur": 22.67, "box": [280, 140, 975, 520], "steps": ["1. Finance या Accountant लॉगिन के Dashboard पर आज जमा फ़ीस, वार्षिक खर्च व वेतन का सारांश दिखता है", "2. बाएँ साइडबार में 'Fees' खोलें: Fees Type सेट करें, रसीदें देखें व 'Manual UPI Transactions' से यूपीआई पेमेंट मंज़ूर/अस्वीकार करें", "3. ठीक नीचे 'Expense' से दैनिक खर्च लिखें और 'Payroll' व 'Payroll Settings' से पूरे स्टाफ़ का मासिक वेतन तैयार करें"], "text": "फ़ाइनेंस हेड और अकाउंटेंट को बाएँ साइडबार में मुख्यतः तीन वित्तीय मेन्यू मिलते हैं — Fees, Expense और Payroll। Fees के अंदर Manual UPI Transactions से यूपीआई भुगतान की पुष्टि करें, Expense से रोज़ का खर्च दर्ज करें और Payroll से स्टाफ़ की सैलरी तैयार करें।", "speechEn": "Finance panel mein Fees, Expense aur Payroll se poora hisab aur salary banti hai.", "audio": "audio/staff/scene_08.mp3"}, {"type": "outro", "badge": "समापन", "title": "Staff Roles प्रशिक्षण सफलतापूर्वक पूरा!", "dur": 11.27, "steps": ["1. सभी स्टाफ़ के कॉमन मेन्यू (My Attendance, Apply Leave) समझे", "2. Principal, Auditor, HR व Duty In-Charge के मेन्यू और फ़ॉर्म की पहचान की", "3. Admin Clerk व Finance / Accountant के सभी कार्य स्टेप बाय स्टेप जाने"], "text": "बहुत धन्यवाद! अब स्कूल का हर स्टाफ़ सदस्य अपने पैनल में सही जगह क्लिक करके अपने सभी कार्य आसानी से पूरा कर सकता है।", "speechEn": "Bahut dhanyawad! Ab har staff sadasya apne panel mein sahi jagah click karke kaam kar sakta hai.", "audio": "audio/staff/scene_09.mp3"}]}};
+
+    const $ = id => document.getElementById(id);
+    const shotFrame = $("shotFrame");
+    const shotImg = $("shotImg");
+    const introCard = $("introCard");
+    const highlightBox = $("highlightBox");
+    const simCursor = $("simCursor");
+    const guideSteps = $("guideSteps");
+    const subtitleBox = $("subtitleBox");
+    const startOverlay = $("startOverlay");
+    const btnPlay = $("btnPlay");
+    const btnVoice = $("btnVoice");
+    const btnCC = $("btnCC");
+    const voiceSelect = $("voiceSelect");
+    const speedSelect = $("speedSelect");
+    const scrubber = $("scrubber");
+    const scrubberFill = $("scrubberFill");
+    const timeTxt = $("timeTxt");
+
+    const params = new URLSearchParams(window.location.search);
+    let reqRole = params.get("role");
+    if (reqRole === "core_admin") reqRole = "super_admin";
+    let currentRole = DATASETS[reqRole] ? reqRole : "super_admin";
+    let SCENES = DATASETS[currentRole].scenes;
+    let totalDur = SCENES.reduce((a, s) => a + s.dur, 0);
+
+    let idx = 0, elapsed = 0, playing = false, voiceOn = true, ccOn = true;
+    let raf = null, lastTs = null, speechDone = true, voices = [];
+    let audioEl = new Audio();
+
+    function fmt(sec) {
+      const s = Math.max(0, Math.floor(sec));
+      return String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+    }
+
+    const isHindiVoice = v => v && (v.lang || "").toLowerCase().startsWith("hi");
+
+    function loadVoices() {
+      if (!("speechSynthesis" in window)) return;
+      voices = window.speechSynthesis.getVoices() || [];
+      const curVal = voiceSelect.value || "__mp3__";
+      voiceSelect.innerHTML = '<option value="__mp3__">🎙️ Studio Hindi (Swara Neural)</option>';
+      voices.forEach(v => {
+        const opt = document.createElement("option");
+        opt.value = v.name;
+        opt.textContent = (isHindiVoice(v) ? "हिन्दी: " : "Browser: ") + v.name.replace("Microsoft ", "") + " (" + v.lang + ")";
+        voiceSelect.appendChild(opt);
+      });
+      voiceSelect.value = curVal;
+    }
+    if ("speechSynthesis" in window) {
+      loadVoices();
+      window.speechSynthesis.onvoiceschanged = loadVoices;
+    }
+
+    function cancelSpeech() {
+      try {
+        audioEl.pause();
+        audioEl.currentTime = 0;
+      } catch (e) {}
+      if ("speechSynthesis" in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    function speakWithSynthesis(i) {
+      if (!("speechSynthesis" in window)) { speechDone = true; return; }
+      const sc = SCENES[i];
+      const chosen = voices.find(v => v.name === voiceSelect.value);
+      const useHi = chosen ? isHindiVoice(chosen) : false;
+      const u = new SpeechSynthesisUtterance(useHi ? sc.text : (sc.speechEn || sc.text));
+      u.lang = useHi ? "hi-IN" : "en-IN";
+      if (chosen) u.voice = chosen;
+      u.rate = parseFloat(speedSelect.value || "1");
+      u.onend = () => { speechDone = true; };
+      u.onerror = () => { speechDone = true; };
+      speechDone = false;
+      window.speechSynthesis.speak(u);
+    }
+
+    function speak(i) {
+      cancelSpeech();
+      if (!voiceOn) { speechDone = true; return; }
+      const sc = SCENES[i];
+      if (voiceSelect.value === "__mp3__" && sc.audio) {
+        speechDone = false;
+        audioEl = new Audio(sc.audio);
+        audioEl.playbackRate = parseFloat(speedSelect.value || "1");
+        audioEl.onended = () => {
+          speechDone = true;
+          if (playing) {
+            setTimeout(() => {
+              if (!playing) return;
+              if (idx < SCENES.length - 1) {
+                idx++; elapsed = 0; render(); speak(idx);
+              } else {
+                togglePlay(false); elapsed = SCENES[idx].dur; updateProgress();
+              }
+            }, 300);
+          }
+        };
+        audioEl.onerror = () => {
+          $("voiceStatus").textContent = "Browser Voice Fallback सक्रिय";
+          speakWithSynthesis(i);
+        };
+        audioEl.play().catch(() => {
+          speakWithSynthesis(i);
+        });
+      } else {
+        speakWithSynthesis(i);
+      }
+    }
+
+    function buildRoleTabs() {
+      const wrap = $("roleTabs");
+      wrap.innerHTML = "";
+      Object.keys(DATASETS).forEach(rKey => {
+        const b = document.createElement("button");
+        b.className = "role-tab" + (rKey === currentRole ? " active" : "");
+        b.textContent = DATASETS[rKey].tab_label;
+        b.onclick = () => switchRole(rKey);
+        wrap.appendChild(b);
+      });
+    }
+
+    function switchRole(rKey) {
+      if (!DATASETS[rKey] || rKey === currentRole) return;
+      togglePlay(false);
+      currentRole = rKey;
+      SCENES = DATASETS[currentRole].scenes;
+      totalDur = SCENES.reduce((a, s) => a + s.dur, 0);
+      idx = 0;
+      elapsed = 0;
+      $("btnMp4Download").href = DATASETS[currentRole].mp4_link;
+      buildRoleTabs();
+      buildPlaylist();
+      render();
+      startOverlay.classList.remove("hidden");
+    }
+
+    function buildPlaylist() {
+      const wrap = $("playlistItems");
+      wrap.innerHTML = "";
+      SCENES.forEach((sc, i) => {
+        const div = document.createElement("div");
+        div.className = "chap-item";
+        div.dataset.i = i;
+        div.innerHTML = `<div class="chap-top"><span>${sc.badge}</span><span>${Math.round(sc.dur)}s</span></div><div class="chap-title">${sc.title}</div>`;
+        div.onclick = () => jump(i, true);
+        wrap.appendChild(div);
+      });
+    }
+
+    function positionHighlight(sc) {
+      if (!sc.box || sc.type === "intro" || sc.type === "outro") {
+        highlightBox.classList.add("hidden");
+        simCursor.classList.add("hidden");
+        return;
+      }
+      const frame = shotFrame.getBoundingClientRect();
+      const natW = shotImg.naturalWidth || 1024;
+      const natH = shotImg.naturalHeight || 640;
+      const scale = Math.min(frame.width / natW, frame.height / natH);
+      const dispW = natW * scale;
+      const dispH = natH * scale;
+      const offX = (frame.width - dispW) / 2;
+      const offY = (frame.height - dispH) / 2;
+      const [bx, by, bw, bh] = sc.box;
+      const left = offX + bx * scale;
+      const top = offY + by * scale;
+      const w = bw * scale;
+      const h = bh * scale;
+      highlightBox.style.left = left + "px";
+      highlightBox.style.top = top + "px";
+      highlightBox.style.width = w + "px";
+      highlightBox.style.height = h + "px";
+      highlightBox.classList.remove("hidden");
+      simCursor.style.left = (left + w - 12) + "px";
+      simCursor.style.top = (top + h - 10) + "px";
+      simCursor.classList.remove("hidden");
+    }
+
+    shotImg.onload = () => positionHighlight(SCENES[idx]);
+
+    function render() {
+      const ds = DATASETS[currentRole];
+      const sc = SCENES[idx];
+      $("btnMp4Download").href = ds.mp4_link;
+      $("stageBadge").textContent = sc.badge;
+      $("stageTitle").textContent = sc.title;
+      $("stepProg").textContent = `स्टेप ${idx + 1} / ${SCENES.length}`;
+      subtitleBox.textContent = sc.text;
+      $("chapCounter").textContent = `${idx + 1} / ${SCENES.length}`;
+      guideSteps.innerHTML = sc.steps.map(s => `<div class="guide-step">${s}</div>`).join("");
+
+      if (sc.type === "intro" || sc.type === "outro") {
+        introCard.classList.remove("hidden");
+        $("introHeading").textContent = sc.type === "intro" ? ds.intro_heading : ds.outro_heading;
+        $("introSub").textContent = sc.type === "intro" ? ds.intro_sub : ds.outro_sub;
+        highlightBox.classList.add("hidden");
+        simCursor.classList.add("hidden");
+      } else {
+        introCard.classList.add("hidden");
+        if (shotImg.getAttribute("src") !== sc.img) {
+          shotImg.src = sc.img;
+        } else {
+          positionHighlight(sc);
+        }
+      }
+
+      document.querySelectorAll(".chap-item").forEach(el => {
+        const active = Number(el.dataset.i) === idx;
+        el.classList.toggle("active", active);
+        if (active) el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+      });
+      updateProgress();
+    }
+
+    function updateProgress() {
+      let before = 0;
+      for (let k = 0; k < idx; k++) before += SCENES[k].dur;
+      const usingMp3 = voiceOn && voiceSelect.value === "__mp3__" && audioEl && !isNaN(audioEl.duration) && audioEl.duration > 0;
+      const d = usingMp3 ? Math.max(SCENES[idx].dur, audioEl.duration + 0.35) : SCENES[idx].dur;
+      const cur = before + Math.min(elapsed, d);
+      scrubberFill.style.width = Math.min(100, (cur / totalDur) * 100) + "%";
+      timeTxt.textContent = `${fmt(cur)} / ${fmt(totalDur)}`;
+    }
+
+    function jump(nextIdx, keepPlaying = playing) {
+      idx = Math.max(0, Math.min(SCENES.length - 1, nextIdx));
+      elapsed = 0;
+      render();
+      if (keepPlaying) {
+        if (!playing) togglePlay(true);
+        else speak(idx);
+      } else {
+        cancelSpeech();
+      }
+    }
+
+    function tick(now) {
+      if (!playing) return;
+      if (lastTs === null) lastTs = now;
+      const spd = parseFloat(speedSelect.value || "1");
+      const dt = ((now - lastTs) / 1000);
+      lastTs = now;
+
+      const usingMp3 = voiceOn && voiceSelect.value === "__mp3__" && audioEl && !isNaN(audioEl.duration) && audioEl.duration > 0;
+      if (usingMp3) {
+        elapsed = audioEl.currentTime;
+      } else {
+        elapsed += dt * spd;
+        const dur = SCENES[idx].dur;
+        const waitingVoice = voiceOn && !speechDone && elapsed < (dur + 20);
+        if (elapsed >= dur && !waitingVoice) {
+          if (idx < SCENES.length - 1) {
+            idx++; elapsed = 0; render(); speak(idx);
+          } else {
+            togglePlay(false); elapsed = dur;
+          }
+        }
+      }
+      updateProgress();
+      raf = requestAnimationFrame(tick);
+    }
+
+    function togglePlay(force) {
+      playing = typeof force === "boolean" ? force : !playing;
+      startOverlay.classList.add("hidden");
+      btnPlay.textContent = playing ? "⏸ रोकें" : "▶ चलाएँ";
+      if (playing) {
+        if (idx === SCENES.length - 1 && elapsed >= SCENES[idx].dur) { idx = 0; elapsed = 0; render(); }
+        lastTs = null; speak(idx); raf = requestAnimationFrame(tick);
+      } else {
+        if (raf) cancelAnimationFrame(raf);
+        cancelSpeech();
+      }
+    }
+
+    startOverlay.onclick = () => togglePlay(true);
+    btnPlay.onclick = () => togglePlay();
+    $("btnPrev").onclick = () => jump(idx - 1, playing);
+    $("btnNext").onclick = () => jump(idx + 1, playing);
+    btnVoice.onclick = () => {
+      voiceOn = !voiceOn;
+      btnVoice.classList.toggle("active", voiceOn);
+      btnVoice.textContent = voiceOn ? "🔊 आवाज़ चालू" : "🔇 आवाज़ बंद";
+      if (!voiceOn) { cancelSpeech(); speechDone = true; }
+      else if (playing) speak(idx);
+    };
+    btnCC.onclick = () => {
+      ccOn = !ccOn;
+      btnCC.classList.toggle("active", ccOn);
+      subtitleBox.classList.toggle("hidden", !ccOn);
+    };
+    speedSelect.onchange = () => {
+      if (audioEl && !audioEl.paused) {
+        audioEl.playbackRate = parseFloat(speedSelect.value || "1");
+      } else if (playing && voiceOn) {
+        speak(idx);
+      }
+    };
+    voiceSelect.onchange = () => {
+      if (voiceSelect.value === "__mp3__") {
+        $("voiceStatus").textContent = "Studio Hindi Audio तैयार है";
+      } else {
+        const chosen = voices.find(x => x.name === voiceSelect.value);
+        if (chosen) {
+          $("voiceStatus").textContent = isHindiVoice(chosen)
+            ? `हिन्दी आवाज़: ${chosen.name}`
+            : `Browser Voice: ${chosen.name.replace("Microsoft ", "")}`;
+        }
+      }
+      if (playing && voiceOn) speak(idx);
+    };
+    scrubber.onclick = (e) => {
+      const r = scrubber.getBoundingClientRect();
+      let t = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)) * totalDur;
+      for (let i = 0; i < SCENES.length; i++) {
+        if (t <= SCENES[i].dur || i === SCENES.length - 1) { idx = i; elapsed = Math.min(SCENES[i].dur, t); break; }
+        t -= SCENES[i].dur;
+      }
+      render();
+      if (playing) speak(idx);
+    };
+    $("btnFs").onclick = () => {
+      const w = document.querySelector(".player-wrap");
+      if (!document.fullscreenElement) w.requestFullscreen?.();
+      else document.exitFullscreen?.();
+    };
+    window.addEventListener("resize", () => positionHighlight(SCENES[idx]));
+    document.addEventListener("keydown", (e) => {
+      if (["INPUT", "SELECT"].includes(document.activeElement?.tagName)) return;
+      if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+      if (e.code === "ArrowRight") jump(idx + 1, playing);
+      if (e.code === "ArrowLeft") jump(idx - 1, playing);
+    });
+
+    buildRoleTabs();
+    buildPlaylist();
+    render();
+  </script>
+</body>
+</html>
