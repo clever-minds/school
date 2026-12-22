@@ -324,9 +324,10 @@ class CertificateTemplateController extends Controller
                 'height' => $height.'px',
                 'width' => $width.'px'
             ];
-            
-            
-            return view('certificate.design',compact('certificateTemplate','settings','style','layout'));
+
+            $isLeavingCertificate = $this->isLeavingCertificateTemplate($certificateTemplate);
+
+            return view('certificate.design', compact('certificateTemplate', 'settings', 'style', 'layout', 'isLeavingCertificate'));
         } catch (Throwable $e) {
             ResponseService::logErrorResponse($e, "Certificate Template Controller -> Design Method");
             ResponseService::errorResponse();

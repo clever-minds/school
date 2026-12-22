@@ -151,7 +151,10 @@
                     </div>
 
                     {{-- Description --}}
-                    <div class="draggableItem p-2 w-75 certificate-description draggableText" {!! $style['description'] ?? '' !!} id="item_description">
+                    @php
+                        $isLcDesign = $isLeavingCertificate ?? false;
+                    @endphp
+                    <div class="draggableItem p-2 {{ $isLcDesign ? 'lc-design-desc' : 'w-75' }} certificate-description draggableText" {!! $style['description'] ?? '' !!} id="item_description">
                         {!! $certificateTemplate->description !!}
                     </div>
 
@@ -339,6 +342,28 @@
             font-weight: bold;
             font-size: 38px;
         }
+        .lc-design-desc {
+            width: calc(100% - 16mm) !important;
+            left: 8mm !important;
+            box-sizing: border-box;
+            font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+            font-size: 13.5px;
+            line-height: 1.35;
+        }
+        .lc-design-desc table {
+            width: 100% !important;
+            border-collapse: collapse;
+        }
+        .lc-design-desc td {
+            overflow-wrap: normal;
+        }
+        @if ($isLeavingCertificate ?? false)
+        #item_school_logo {
+            height: 60px !important;
+            max-width: 150px;
+            object-fit: contain;
+        }
+        @endif
 
     </style>
 

@@ -147,7 +147,7 @@ html {
 .lc-content {
     position: relative;
     z-index: 1;
-    padding: 13mm 12mm 21mm 12mm;
+    padding: 13mm 9mm 20mm 9mm;
     height: 100%;
     box-sizing: border-box;
     display: flex;
