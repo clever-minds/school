@@ -418,19 +418,21 @@ class CertificateTemplateController extends Controller
                     }]);
                 });
             }])->whereIn('id',$user_id)->with('extra_student_details.form_field')->get();
+            $isLeavingCertificate = $this->isLeavingCertificateTemplate($certificateTemplate);
+
             $user_data = array();
             foreach ($users as $key => $user) {
+                $placeholders = $this->buildStudentPlaceholders($user, $request->exam_id);
                 $user_data[] = [
                     'image' => $user->image,
-                    'description' => $this->replacePlaceholders($certificateTemplate->description, $user, $request->exam_id)
+                    'description' => $this->replacePlaceholders($certificateTemplate->description, $user, $request->exam_id, $placeholders),
                 ];
             }
             $users = $user_data;
             $style = json_decode($certificateTemplate->style, true);
             $settings = $this->cache->getSchoolSettings();
-            
 
-            return view('certificate.certificate-pdf',compact('certificateTemplate','layout','users','style','settings'));
+            return view('certificate.certificate-pdf', compact('certificateTemplate', 'layout', 'users', 'style', 'settings', 'isLeavingCertificate'));
                         
         } catch (Throwable $e) {
             ResponseService::logErrorResponse($e, "Certificate Template Controller -> Certificate Generate Store Method");
@@ -438,43 +440,50 @@ class CertificateTemplateController extends Controller
         }
     }
 
-    private function replacePlaceholders($templateContent, $user, $exam_id = null)
+    private function isLeavingCertificateTemplate($certificateTemplate): bool
+    {
+        if (($certificateTemplate->type ?? '') !== 'Student') {
+            return false;
+        }
+        $name = strtolower(trim($certificateTemplate->name ?? ''));
+        return str_contains($name, 'leaving certificate')
+            || str_contains($name, 'school leaving')
+            || str_contains($name, 'living certificate')
+            || str_contains($name, 'slc');
+    }
+
+    private function buildStudentPlaceholders($user, $exam_id = null): array
     {
         $settings = $this->cache->getSchoolSettings();
         $sessionYear = $this->cache->getDefaultSessionYear();
-        // Define the placeholders and their replacements
-       // dd($user->student->attendance()->where('type',1)->count());
-        $dobWords = $this->dobToWords($user->dob);
-        // Pehli attendance record
-      $firstAttendance = $user->student->attendance1()
-    ->orderBy('date', 'asc')
-    ->first();
-        $admissionClass = '';
+        $student = $user->student;
+        $guardian = $student?->guardian;
+        $dateFormat = $settings['date_format'] ?? 'd-m-Y';
 
+        $dob_in_words = $user->dob ? $this->dobToWords($user->dob) : '';
+        $dobFormatted = $user->dob ? date($dateFormat, strtotime($user->dob)) : '';
+
+        $firstAttendance = $student?->attendance1()?->orderBy('date', 'asc')->first();
+        $admissionClass = '';
         if ($firstAttendance) {
             $classSection = ClassSection::with('class', 'section')
                 ->where('id', $firstAttendance->class_section_id)
                 ->first();
-
             $admissionClass = $classSection?->full_name ?? '';
-        }      
-        $lastAttendance = $user->student->attendance1()
-                ->orderBy('date', 'desc')
-                ->first();
+        }
+        if ($admissionClass === '') {
+            $admissionClass = $student?->class_section?->full_name ?? '';
+        }
+
+        $lastAttendance = $student?->attendance1()?->orderBy('date', 'desc')->first();
         $lastStudiedClassFigure = '';
         $lastStudiedClassWords = '';
-        $dob_in_words = '';
-      if ($lastAttendance) {
+        $lastClassSection = $lastAttendance
+            ? ClassSection::with('class')->find($lastAttendance->class_section_id)
+            : $student?->class_section;
 
-        $classSection = ClassSection::with('class')->find($lastAttendance->class_section_id);
-
-        $lastStudiedClassFigure = '';
-        $lastStudiedClassWords  = '';
-        $dob_in_words = '';
-        if ($classSection && $classSection->class) {
-
-            $className = trim($classSection->class->name);
-
+        if ($lastClassSection && $lastClassSection->class) {
+            $className = trim($lastClassSection->class->name);
             $lastStudiedClassFigure = $className;
 
             if (is_numeric($className)) {
@@ -484,122 +493,114 @@ class CertificateTemplateController extends Controller
                 $lastStudiedClassWords = ucwords(strtolower($className));
             }
         }
-        if ($classSection && $classSection->class) {
 
-            $className = trim($classSection->class->name);
-
-            $lastStudiedClassFigure = $className;
-
-            if (is_numeric($className)) {
-                $fmt = new NumberFormatter('en', NumberFormatter::SPELLOUT);
-                $lastStudiedClassWords = Str::ucfirst($fmt->format((int)$className));
-            } else {
-                $lastStudiedClassWords = ucwords(strtolower($className));
-            }
-        }
-    }
-    if ($user->dob) {
-        $dob_in_words = $this->dobToWords($user->dob);
-    }
-       
-
-        $lastExam = $user->student->exam_result()
-            ->orderBy('created_at', 'desc')
-            ->first();
-             $latestExam = $user->student->exam_result()
-            ->orderBy('id', 'desc')
-            ->first();
+        $lastExam = $student?->exam_result()?->orderBy('created_at', 'desc')->first();
         $lastExamResult = $lastExam->result ?? '';
-        $qualifiedForHigherClass = (strtolower($lastExamResult) === 'pass') ? 'Yes' : 'No';     
+        $qualifiedForHigherClass = $lastExamResult !== ''
+            ? (strtolower($lastExamResult) === 'pass' ? 'Yes' : 'No')
+            : '';
+
+        $feesPaidRecord = $student?->fees_paid()?->latest('date')->first();
+        $feesPaidRaw = $feesPaidRecord?->date ?? '';
+        $feesPaidTill = $feesPaidRaw ? date($dateFormat, strtotime($feesPaidRaw)) : '';
+
+        $admissionDateFormatted = $student?->admission_date
+            ? date($dateFormat, strtotime($student->admission_date))
+            : '';
+        $admissionDateWithClass = $admissionDateFormatted !== ''
+            ? $admissionDateFormatted . ($admissionClass ? ' - Class: ' . $admissionClass : '')
+            : $admissionClass;
+
+        $guardianName = trim(($guardian?->first_name ?? '') . ' ' . ($guardian?->last_name ?? ''));
+        $lastSchool = $student?->last_school ?? '';
 
         $placeholders = [
-            '{dob_in_words}'=>$dob_in_words,
-            '{dob_words}'=>$dob_in_words,
-            '{full_name}' => $user->full_name,
-            '{first_name}' => $user->first_name,
-            '{last_name}' => $user->last_name,
-            '{class_section}' => $user->student->class_section->full_name,
-            '{student_mobile}' => $user->mobile,
-            '{dob}' => date($settings['date_format'],strtotime($user->dob)),
-
-            '{roll_no}' => $user->student->roll_number,
-            '{admission_no}' => $user->student->admission_no,
-            '{current_address}' => $user->current_address,
-            '{permanent_address}' => $user->permanent_address,
+            '{dob_in_words}' => $dob_in_words,
+            '{dob_words}' => $dob_in_words,
+            '{full_name}' => $user->full_name ?? '',
+            '{first_name}' => $user->first_name ?? '',
+            '{last_name}' => $user->last_name ?? '',
+            '{class_section}' => $student?->class_section?->full_name ?? '',
+            '{student_mobile}' => $user->mobile ?? '',
+            '{dob}' => $dobFormatted,
+            '{roll_no}' => $student?->roll_number ?? '',
+            '{admission_no}' => $student?->admission_no ?? '',
+            '{current_address}' => $user->current_address ?? '',
+            '{permanent_address}' => $user->permanent_address ?? '',
             '{student_home_address}' => !empty($user->current_address) ? $user->current_address : ($user->permanent_address ?? ''),
-            '{gender}' => $user->gender,
-            '{nationality}' => $user->student->nationality,
-             '{dise_code}' => $settings['dise_code'] ?? '',
-             "{promotion_class_figure}"=>"",
-             "{promotion_class_words}"=>"",
-             '{certificate_no}' => '',
-             '{from}' => $firstAttendance ? date($settings['date_format'], strtotime($firstAttendance->date)) : '',
-             '{reason_for_leaving}'=> "",
-            '{birth_place}' => $user->student->birth_place,
-            '{remark}' => $user->student->remarks,
-            '{application_date}' => date('d-m-Y'),
-            '{date_of_issue}'    => date('d-m-Y'),
-            '{admission_date}' => date($settings['date_format'],strtotime($user->student->admission_date)),
-            '{guardian_name}' => $user->student->guardian->first_name.' '.$user->student->guardian->last_name,
-            '{mother_name}' => $user->student->guardian->mother_name,
-            '{caste_subcaste}' => $user->student->cast,
-            '{guardian_mobile}' => $user->student->guardian->mobile,
-            '{guardian_email}' => $user->student->guardian->email,
-            '{session_year}' => $sessionYear->name,
-            '{attendance_days}' => $user->student->attendance1()->where('type', 1)->count(),
-            '{attendance_out_of}' => $user->student->attendance1()->count(),
-            '{last_school_attended}'=> optional($user->student->attendance1()->where('type', 1)->latest('created_at') ->first() )->created_at?? '',
-            '{fees_paid_till}' => optional( $user->student->fees_paid()->latest('date')->first())->date ?? '',
-            '{admission_date_with_class}'=> date($settings['date_format'], strtotime($user->student->admission_date))
-        . ' - Class: ' . ($admissionClass ?: 'N/A'),
-            '{class}'  => $user->student->class_section->class->name,
-            '{student_uid}'=>$user->student->uni_no,
+            '{gender}' => $user->gender ?? '',
+            '{nationality}' => $student?->nationality ?? '',
+            '{dise_code}' => $settings['dise_code'] ?? '',
+            '{promotion_class_figure}' => '',
+            '{promotion_class_words}' => '',
+            '{certificate_no}' => '',
+            '{from}' => $firstAttendance ? date($dateFormat, strtotime($firstAttendance->date)) : '',
+            '{reason_for_leaving}' => $student?->reason_for_leaving ?? '',
+            '{birth_place}' => $student?->birth_place ?? '',
+            '{remark}' => $student?->remarks ?? '',
+            '{remarks}' => $student?->remarks ?? '',
+            '{general_conduct}' => '',
+            '{application_date}' => date($dateFormat),
+            '{date_of_issue}' => date($dateFormat),
+            '{admission_date}' => $admissionDateFormatted,
+            '{guardian_name}' => $guardianName,
+            '{mother_name}' => $guardian?->mother_name ?? '',
+            '{caste_subcaste}' => $student?->cast ?? '',
+            '{guardian_mobile}' => $guardian?->mobile ?? '',
+            '{guardian_email}' => $guardian?->email ?? '',
+            '{session_year}' => $sessionYear->name ?? '',
+            '{attendance_days}' => $student ? $student->attendance1()->where('type', 1)->count() : '',
+            '{attendance_out_of}' => $student ? $student->attendance1()->count() : '',
+            '{last_school_attended}' => $lastSchool,
+            '{last_school}' => $lastSchool,
+            '{last_cleared_class}' => $student?->last_cleared_class ?? '',
+            '{education_board}' => $student?->education_board ?? '',
+            '{blood_group}' => $student?->blood_group ?? '',
+            '{fees_paid_till}' => $feesPaidTill,
+            '{admission_date_with_class}' => $admissionDateWithClass,
+            '{class}' => $student?->class_section?->class?->name ?? '',
+            '{student_uid}' => $student?->uni_no ?? '',
             '{last_studied_class_figure}' => $lastStudiedClassFigure,
-            '{last_exam_result}'          => $lastExamResult,
-            '{last_studied_class_words}'  => $lastStudiedClassWords,
+            '{last_exam_result}' => $lastExamResult,
+            '{last_studied_class_words}' => $lastStudiedClassWords,
             '{qualified_for_higher_class}' => $qualifiedForHigherClass,
+            '{signature}' => !empty($settings['signature'])
+                ? '<img src="' . e($settings['signature']) . '" alt="Signature" class="lc-sig-img">'
+                : '',
 
             // Jiam specific placeholders
             '{jiam_school_logo}' => '',
             '{jiam_school_address}' => '',
             '{jiam_school_mobile}' => '',
             ...$this->extraFormFields($user)
-            // Add more placeholders as needed
         ];
 
-        $isJiamStudent = false;
-        // Placeholder for identifying Jiam students.
-        // TODO: Ask user how to identify Jiam students (e.g., class name, custom field)
-        if (str_contains(strtolower($user->student->class_section->full_name), 'jiam')) {
-            $isJiamStudent = true;
-        }
-
-        if ($isJiamStudent) {
+        if ($student?->class_section && str_contains(strtolower($student->class_section->full_name), 'jiam')) {
             $placeholders['{jiam_school_logo}'] = asset('images/Jiam Logo.png');
             $placeholders['{jiam_school_address}'] = 'Jiam English Medium School Tandalja, Vadodara';
-            $placeholders['{jiam_school_mobile}'] = 'MOBILE_NUMBER_TO_BE_PROVIDED_BY_USER'; // Placeholder, will ask user
-        } else {
-            $placeholders['{jiam_school_logo}'] = '';
-            $placeholders['{jiam_school_address}'] = '';
-            $placeholders['{jiam_school_mobile}'] = '';
+            $placeholders['{jiam_school_mobile}'] = 'MOBILE_NUMBER_TO_BE_PROVIDED_BY_USER';
         }
-        $exam_data = array();
 
-        if ($exam_id && count($user->student->exam_result)) {
-            $result = $user->student->exam_result[0];
-            $exam_data = [
+        if ($exam_id && $student && count($student->exam_result)) {
+            $result = $student->exam_result[0];
+            $placeholders = array_merge($placeholders, [
                 '{exam}' => $result->exam->name,
                 '{total_marks}' => $result->total_marks,
                 '{obtain_marks}' => $result->obtained_marks,
                 '{grade}' => $result->grade,
-            ];
+            ]);
         }
 
-        $placeholders = array_merge($placeholders, $exam_data);
+        return $placeholders;
+    }
+
+    private function replacePlaceholders($templateContent, $user, $exam_id = null, ?array $placeholders = null)
+    {
+        $placeholders = $placeholders ?? $this->buildStudentPlaceholders($user, $exam_id);
 
         // Replace the placeholders in the template content
         foreach ($placeholders as $placeholder => $replacement) {
-            $templateContent = str_replace($placeholder, $replacement, $templateContent);
+            $templateContent = str_replace($placeholder, (string)$replacement, $templateContent);
         }
 
         return $templateContent;

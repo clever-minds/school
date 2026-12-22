@@ -45,3 +45,396 @@ html {
     font-weight: 500;
     line-height: 1.2;
 }
+
+/* =========================================================
+   School Leaving Certificate (A4 Portrait Letterhead Format)
+   ========================================================= */
+.lc-toolbar {
+    text-align: center;
+    padding: 12px 0 4px;
+}
+
+.lc-print-btn {
+    background: #1e5fa8;
+    color: #fff;
+    border: none;
+    padding: 8px 22px;
+    border-radius: 4px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+}
+
+.lc-print-btn:hover {
+    background: #174c87;
+}
+
+.lc-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 18px;
+    padding: 12px 0 24px;
+}
+
+.lc-sheet {
+    position: relative;
+    width: 210mm;
+    height: 297mm;
+    background: #ffffff;
+    box-sizing: border-box;
+    overflow: hidden;
+    font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+    color: #1f1f1f;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.18);
+    page-break-after: always;
+    break-after: page;
+}
+
+.lc-sheet:last-child {
+    page-break-after: auto;
+    break-after: auto;
+}
+
+.lc-bg-img {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 210mm;
+    height: 297mm;
+    object-fit: fill;
+    z-index: 0;
+}
+
+.lc-wave-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 22mm;
+    z-index: 0;
+}
+
+.lc-wave-bottom {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 13mm;
+    z-index: 0;
+}
+
+.lc-content {
+    position: relative;
+    z-index: 1;
+    padding: 13mm 12mm 21mm 12mm;
+    height: 100%;
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+}
+
+.lc-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    min-height: 18mm;
+    margin-bottom: 4.5mm;
+    gap: 8px;
+}
+
+.lc-header-with-bg {
+    padding-top: 6mm;
+    padding-left: 31mm;
+    min-height: 14mm;
+}
+
+.lc-logo-wrap {
+    flex: 0 0 36mm;
+    display: flex;
+    align-items: flex-end;
+}
+
+.lc-logo-img {
+    max-width: 36mm;
+    max-height: 17mm;
+    object-fit: contain;
+}
+
+.lc-title-wrap {
+    flex: 1 1 auto;
+    text-align: center;
+    padding-bottom: 1mm;
+}
+
+.lc-title {
+    font-size: 20px;
+    font-weight: 700;
+    letter-spacing: 0.6px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-thickness: 1.5px;
+    color: #111111;
+    white-space: nowrap;
+}
+
+.lc-reg-wrap {
+    flex: 0 0 auto;
+    text-align: right;
+    padding-bottom: 2.2mm;
+    white-space: nowrap;
+}
+
+.lc-reg-no {
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #111111;
+    letter-spacing: 0.3px;
+}
+
+.lc-body {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+.lc-dynamic-body {
+    width: 100%;
+    font-family: 'Calibri', 'Segoe UI', Arial, sans-serif;
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: #1f1f1f;
+    box-sizing: border-box;
+}
+
+.lc-dynamic-body p {
+    margin-top: 0;
+    margin-bottom: 10px;
+}
+
+.lc-dynamic-body table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+.lc-fallback-sig {
+    position: absolute;
+    max-height: 14mm;
+    max-width: 44mm;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+    z-index: 2;
+}
+
+.lc-row {
+    margin-bottom: 3.9mm;
+    min-height: 5.2mm;
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.lc-row-split {
+    justify-content: space-between;
+}
+
+.lc-row-dise {
+    margin-top: 1mm;
+    margin-bottom: 4.5mm;
+}
+
+.lc-field {
+    display: flex;
+    align-items: flex-end;
+    width: 100%;
+    min-width: 0;
+}
+
+.lc-gap-left {
+    margin-left: 7mm;
+}
+
+.lc-label {
+    font-size: 13.5px;
+    font-weight: 400;
+    color: #1f1f1f;
+    white-space: nowrap;
+    margin-right: 4px;
+    line-height: 1.25;
+}
+
+.lc-label-plain {
+    margin-right: 0;
+}
+
+.lc-mid-label {
+    font-size: 13.5px;
+    font-weight: 400;
+    color: #1f1f1f;
+    white-space: nowrap;
+    margin: 0 5px;
+    line-height: 1.25;
+}
+
+.lc-suffix {
+    font-size: 13px;
+    font-weight: 400;
+    color: #1f1f1f;
+    white-space: nowrap;
+    margin-left: 5px;
+    line-height: 1.25;
+}
+
+.lc-line {
+    flex: 1 1 auto;
+    border-bottom: 1px solid #333333;
+    min-height: 4.8mm;
+    padding: 0 4px 1px 6px;
+    box-sizing: border-box;
+    min-width: 10mm;
+}
+
+.lc-line-indent-none {
+    padding-left: 2px;
+}
+
+.lc-value {
+    font-size: 13px;
+    font-weight: 600;
+    color: #111111;
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.lc-plain-value {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: #111111;
+    line-height: 1.25;
+    white-space: nowrap;
+}
+
+.lc-cert-no {
+    font-size: 16px;
+    font-weight: 700;
+    text-align: center;
+    letter-spacing: 0.4px;
+}
+
+.lc-center {
+    text-align: center;
+    padding-left: 2px;
+    padding-right: 2px;
+}
+
+.lc-attendance-row .lc-line {
+    min-width: 8mm;
+}
+
+.lc-certified {
+    font-size: 13.5px;
+    color: #1f1f1f;
+    margin-top: 2mm;
+    margin-bottom: 4.5mm;
+    line-height: 1.35;
+}
+
+.lc-date-row {
+    margin-bottom: 4.5mm;
+}
+
+.lc-signatures {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 18mm;
+    margin-bottom: 3.5mm;
+}
+
+.lc-sig-col {
+    flex: 1 1 0;
+    text-align: center;
+}
+
+.lc-sig-space {
+    height: 13mm;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 1mm;
+}
+
+.lc-sig-img {
+    max-height: 12mm;
+    max-width: 42mm;
+    object-fit: contain;
+    mix-blend-mode: multiply;
+}
+
+.lc-sig-line {
+    border-top: 1px solid #333333;
+    width: 100%;
+    margin-bottom: 1.5mm;
+}
+
+.lc-sig-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: #1f1f1f;
+}
+
+.lc-note {
+    font-size: 10.5px;
+    line-height: 1.38;
+    color: #222222;
+    margin-top: 1mm;
+    margin-bottom: 2mm;
+}
+
+.lc-address-bar {
+    position: absolute;
+    left: 10mm;
+    right: 10mm;
+    bottom: 12.5mm;
+    z-index: 2;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 500;
+    color: #111111;
+    line-height: 1.3;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+@media print {
+    html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+    }
+
+    .no-print {
+        display: none !important;
+    }
+
+    .lc-wrapper {
+        padding: 0 !important;
+        gap: 0 !important;
+        display: block !important;
+    }
+
+    .lc-sheet {
+        box-shadow: none !important;
+        margin: 0 !important;
+        width: 210mm !important;
+        height: 297mm !important;
+    }
+}

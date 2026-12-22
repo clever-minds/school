@@ -81,8 +81,14 @@
                                 </div>
 
                                 <div class="form-group col-sm-12 col-md-12">
-                                    <label>{{ __('description') }} <span class="text-danger">*</span></label>
+                                    <div class="d-flex justify-content-between align-items-center mb-2">
+                                        <label class="mb-0">{{ __('description') }} <span class="text-danger">*</span></label>
+                                        <button type="button" id="load-lc-format-btn" class="btn btn-sm btn-outline-primary">
+                                            Load Leaving Certificate Format
+                                        </button>
+                                    </div>
                                     <textarea id="tinymce_message" name="description" id="description" required placeholder="{{__('description')}}"></textarea>
+                                    <template id="lc-default-format">@include('certificate.leaving-certificate-default-html')</template>
                                 </div>
 
                                 <div class="form-group col-sm-12 col-md-12">
@@ -133,5 +139,21 @@
             $('.page_layout').trigger('change');
             $('.certificate_type').trigger('change');
         }, 500);
+
+        $('#load-lc-format-btn').on('click', function () {
+            const tpl = document.getElementById('lc-default-format');
+            if (!tpl) return;
+            const html = tpl.innerHTML.trim();
+            if (typeof tinymce !== 'undefined' && tinymce.get('tinymce_message')) {
+                const current = tinymce.get('tinymce_message').getContent().trim();
+                if (current && !confirm('Replace current description with the School Leaving Certificate format?')) {
+                    return;
+                }
+                tinymce.get('tinymce_message').setContent(html);
+            } else {
+                $('#tinymce_message').val(html);
+            }
+            $('.page_layout').val('A4 Portrait').trigger('change');
+        });
     </script>
 @endsection

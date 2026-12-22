@@ -51,6 +51,8 @@
     <a data-value="{remark}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('remark') }} }</a>
     <a data-value="{dise_code}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('dise_code') }} }</a>
     <a data-value="{student_uid}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('student_uid') }} }</a>
+    <a data-value="{general_conduct}" class="btn btn-gradient-light btn_tag mt-2">{ general_conduct }</a>
+    <a data-value="{signature}" class="btn btn-gradient-light btn_tag mt-2">{ {{ __('signature') }} }</a>
 
     @foreach ($formFields as $formField)
         @if ($formField->user_type == 1) <!-- 1 => Student -->
