@@ -145,9 +145,9 @@ html {
 }
 
 .lc-header-with-bg {
-    padding-top: 6mm;
-    padding-left: 31mm;
-    min-height: 14mm;
+    padding-top: 16mm;
+    padding-left: 0;
+    min-height: 12mm;
 }
 
 .lc-logo-wrap {
