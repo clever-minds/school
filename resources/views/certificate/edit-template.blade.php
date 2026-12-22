@@ -127,15 +127,22 @@
             if (!tpl) return;
             const html = tpl.innerHTML.trim();
             if (typeof tinymce !== 'undefined' && tinymce.get('tinymce_message')) {
-                const current = tinymce.get('tinymce_message').getContent().trim();
+                const editor = tinymce.get('tinymce_message');
+                const current = editor.getContent().trim();
                 if (current && !confirm('Replace current description with the School Leaving Certificate format?')) {
                     return;
                 }
-                tinymce.get('tinymce_message').setContent(html);
-            } else {
-                $('#tinymce_message').val(html);
+                editor.setContent(html);
+                editor.save();
             }
+            $('#tinymce_message').val(html);
             $('.page_layout').val('A4 Portrait').trigger('change');
+        });
+
+        $('.edit-form-without-reset').on('submit', function () {
+            if (typeof tinymce !== 'undefined') {
+                tinymce.triggerSave();
+            }
         });
 
         function formSuccessFunction(response) {
