@@ -20,30 +20,33 @@
     $bgExists = !empty($certificateTemplate->background_image)
         && (empty($rawBg) || \Illuminate\Support\Facades\Storage::disk('public')->exists($rawBg));
     $hasBg = $bgExists;
+    $schoolName = trim($settings['school_name'] ?? '');
     $schoolAddress = trim($settings['school_address'] ?? '');
     $descriptionHtml = $user['description'] ?? '';
     $hasInlineAddress = str_contains(strtolower($descriptionHtml), 'address:-');
     $hasInlineSignature = str_contains($descriptionHtml, 'lc-sig-img');
     $showFallbackSignature = !$hasInlineSignature && in_array('signature', $fields) && !empty($settings['signature']);
-    $showLogoFallback = !$hasBg && !empty($settings['horizontal_logo']);
+    $showLogo = !empty($settings['horizontal_logo']) && (!$hasBg || in_array('school_logo', $fields));
+    $showSchoolNameBand = !$hasBg && $schoolName !== '';
 @endphp
 
 <div class="lc-sheet">
     @if ($hasBg)
         <img src="{{ $certificateTemplate->background_image }}" class="lc-bg-img" alt="">
     @else
-        {{-- Top blue & green wave letterhead matching reference format --}}
-        <svg class="lc-wave-top" viewBox="0 0 794 72" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M0,0 L794,0 L794,20 C680,10 560,34 420,40 C280,46 150,24 0,48 Z" fill="#1e5fa8"/>
-            <path d="M0,0 L794,0 L794,10 C670,2 540,24 410,30 C270,36 140,14 0,34 Z" fill="#2c7ec9" opacity="0.65"/>
-            <path d="M0,48 C150,24 280,46 420,40 C560,34 680,10 794,20 L794,30 C680,20 560,44 420,50 C280,56 150,34 0,58 Z" fill="#82bc37"/>
+        {{-- Top blue & green wave letterhead matching uploaded PDF --}}
+        <svg class="lc-wave-top" viewBox="0 0 794 90" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0,0 L794,0 L794,30 C640,34 500,36 330,36 C190,36 90,34 0,38 Z" fill="#00a2e2"/>
+            <path d="M220,35 C370,38 520,56 710,36 C745,32 775,28 794,25 L794,36 C755,44 680,58 550,60 C410,62 310,48 220,35 Z" fill="#18a6df"/>
+            <path d="M120,44 C260,72 470,74 715,48 C748,44 776,39 794,34 L794,45 C740,60 540,86 330,82 C230,80 165,62 120,44 Z" fill="#8dc63f"/>
         </svg>
 
-        {{-- Bottom blue & green wave footer matching reference format --}}
-        <svg class="lc-wave-bottom" viewBox="0 0 794 64" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M0,34 C200,12 410,44 794,22 L794,32 C410,54 200,22 0,44 Z" fill="#2c7ec9"/>
-            <path d="M0,40 C200,18 410,50 794,28 L794,64 L0,64 Z" fill="#82bc37"/>
-        </svg>
+        @if ($showSchoolNameBand)
+            <div class="lc-school-band">{{ strtoupper($schoolName) }}</div>
+        @endif
+
+        {{-- Bottom green bar matching uploaded PDF --}}
+        <div class="lc-bottom-bar"></div>
     @endif
 
     @if ($showFallbackSignature)
@@ -51,9 +54,9 @@
     @endif
 
     <div class="lc-content">
-        {{-- Header row: logo space | underlined title | REG. NO --}}
-        <div class="lc-header {{ $hasBg ? 'lc-header-with-bg' : '' }}">
-            @if ($showLogoFallback)
+        {{-- Header row: logo (if present) | underlined title | REG. NO --}}
+        <div class="lc-header {{ $hasBg ? 'lc-header-with-bg' : 'lc-header-generated' }}">
+            @if ($showLogo)
                 <div class="lc-logo-wrap">
                     <img src="{{ $settings['horizontal_logo'] }}" alt="School Logo" class="lc-logo-img">
                 </div>
@@ -63,11 +66,11 @@
                 <span class="lc-title">{{ strtoupper($displayTitle) }}</span>
             </div>
 
-            <div class="lc-reg-wrap">
-                @if ($regNo !== '')
+            @if ($regNo !== '')
+                <div class="lc-reg-wrap">
                     <span class="lc-reg-no">{{ strtoupper($regNo) }}</span>
-                @endif
-            </div>
+                </div>
+            @endif
         </div>
 
         {{-- Dynamic HTML content edited via Certificate Template (TinyMCE) --}}
