@@ -27,12 +27,15 @@
     $hasInlineSignature = str_contains($descriptionHtml, 'lc-sig-img');
     $showFallbackSignature = !$hasInlineSignature && in_array('signature', $fields) && !empty($settings['signature']);
     $showLogo = !empty($settings['horizontal_logo']) && (!$hasBg || in_array('school_logo', $fields));
-    $showSchoolNameBand = !$hasBg && $schoolName !== '';
+    $showSchoolNameBand = $schoolName !== '' && (!$hasBg || in_array('school_name', $fields));
 @endphp
 
 <div class="lc-sheet">
     @if ($hasBg)
         <img src="{{ $certificateTemplate->background_image }}" class="lc-bg-img" alt="">
+        @if ($showSchoolNameBand)
+            <div class="lc-school-band">{{ strtoupper($schoolName) }}</div>
+        @endif
     @else
         {{-- Top blue & green wave letterhead matching uploaded PDF --}}
         <svg class="lc-wave-top" viewBox="0 0 794 90" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
@@ -70,6 +73,8 @@
                 <div class="lc-reg-wrap">
                     <span class="lc-reg-no">{{ strtoupper($regNo) }}</span>
                 </div>
+            @elseif ($showLogo)
+                <div class="lc-logo-spacer"></div>
             @endif
         </div>
 

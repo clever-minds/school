@@ -423,9 +423,13 @@ class CertificateTemplateController extends Controller
             $user_data = array();
             foreach ($users as $key => $user) {
                 $placeholders = $this->buildStudentPlaceholders($user, $request->exam_id);
+                $templateHtml = $certificateTemplate->description;
+                if ($isLeavingCertificate && $this->isLegacyLeavingCertificateHtml($templateHtml)) {
+                    $templateHtml = view('certificate.leaving-certificate-default-html')->render();
+                }
                 $user_data[] = [
                     'image' => $user->image,
-                    'description' => $this->replacePlaceholders($certificateTemplate->description, $user, $request->exam_id, $placeholders),
+                    'description' => $this->replacePlaceholders($templateHtml, $user, $request->exam_id, $placeholders),
                 ];
             }
             $users = $user_data;
@@ -450,6 +454,22 @@ class CertificateTemplateController extends Controller
             || str_contains($name, 'school leaving')
             || str_contains($name, 'living certificate')
             || str_contains($name, 'slc');
+    }
+
+    private function isLegacyLeavingCertificateHtml(?string $html): bool
+    {
+        if (empty(trim($html ?? ''))) {
+            return true;
+        }
+        $lower = strtolower($html);
+        // Once saved with the new underline-table format, always render the DB HTML as-is
+        if (str_contains($lower, 'border-bottom: 1px solid #333333') || str_contains($lower, 'border-bottom:1px solid #333333')) {
+            return false;
+        }
+        return str_contains($lower, 'msonormal')
+            || str_contains($lower, "font-family: 'times new roman'")
+            || str_contains($lower, 'font-family:times new roman')
+            || (str_contains($lower, 'border-bottom: 1px solid #000') && str_contains($lower, 'general register no'));
     }
 
     private function buildStudentPlaceholders($user, $exam_id = null): array

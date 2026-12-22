@@ -187,6 +187,10 @@ html {
     object-fit: contain;
 }
 
+.lc-logo-spacer {
+    flex: 0 0 38mm;
+}
+
 .lc-title-wrap {
     flex: 1 1 auto;
     text-align: center;
